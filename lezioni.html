@@ -525,7 +525,7 @@ button.newblock:hover { border-color: rgba(80, 243, 223, 0.6); color: var(--acce
     queue = queue.then(fn).catch(function (e) {
       console.error(e);
       needsRefetch = true;
-      toast(e && e.code === "42P01"
+      toast(e && (e.code === "42P01" || e.code === "PGRST205")
         ? "Tabelle mancanti: esegui supabase-lezioni.sql su Supabase."
         : "Non sono riuscito a salvare. Ricarico i dati.");
     }).then(function () {
@@ -941,7 +941,7 @@ button.newblock:hover { border-color: rgba(80, 243, 223, 0.6); color: var(--acce
       loaded = true;
     } catch (e) {
       console.error(e);
-      loadError = (e && e.code === "42P01")
+      loadError = (e && (e.code === "42P01" || e.code === "PGRST205"))
         ? "Le tabelle del registro non esistono ancora. Esegui supabase-lezioni.sql nell'SQL Editor di Supabase, poi ricarica."
         : "Non riesco a leggere i dati: " + ((e && e.message) || "errore sconosciuto") + ".";
     }

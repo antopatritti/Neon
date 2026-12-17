@@ -1,0 +1,947 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#090d16" />
+  <meta name="description" content="Diario alimentare: calorie e macronutrienti giorno per giorno." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="NEON" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>NEON — Alimentazione</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #090d16; --panel: #111827; --line: rgba(166,190,220,.12);
+      --text: #f2f7ff; --muted: #8492a9; --cyan: #50f3df; --blue: #65a7ff; --violet: #ad83ff;
+      --pink: #ff70c8; --amber: #ffd166; --danger: #ff7185; --radius: 22px; --shadow: 0 18px 50px rgba(0,0,0,.24);
+      --c-carb: #ffd166; --c-prot: #65a7ff; --c-fat: #ff70c8;
+    }
+    * { box-sizing: border-box; }
+    html { background: var(--bg); -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0; min-height: 100vh; min-height: 100dvh; color: var(--text);
+      background: radial-gradient(ellipse at 8% -5%, rgba(80,243,223,.11), transparent 34%), radial-gradient(ellipse at 100% 16%, rgba(173,131,255,.10), transparent 32%), var(--bg);
+      background-attachment: fixed;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+    .hidden { display: none !important; }
+    .app { width: min(100%, 760px); margin: 0 auto; padding: max(17px, calc(env(safe-area-inset-top) + 6px)) max(17px, env(safe-area-inset-left)) calc(105px + env(safe-area-inset-bottom)) max(17px, env(safe-area-inset-right)); }
+
+    /* Barra superiore */
+    .topbar { display: flex; align-items: center; gap: 12px; margin: 5px 0 20px; }
+    .back-app { display: inline-flex; align-items: center; gap: 4px; flex: none; min-height: 42px; padding: 0 14px 0 10px; border-radius: 14px; border: 1px solid var(--line); background: rgba(17,24,39,.84); color: #c7d4e5; text-decoration: none; font-size: 13px; font-weight: 700; }
+    .back-app svg { width: 16px; height: 16px; }
+    .brand { display: flex; align-items: center; gap: 11px; min-width: 0; margin-right: auto; }
+    .brand-mark { width: 42px; height: 42px; flex: none; border-radius: 14px; display: grid; place-items: center; background: linear-gradient(145deg, rgba(80,243,223,.19), rgba(101,167,255,.13)); border: 1px solid rgba(80,243,223,.25); box-shadow: 0 0 26px rgba(80,243,223,.12), inset 0 0 18px rgba(80,243,223,.08); }
+    .brand-mark svg { width: 23px; height: 23px; }
+    .brand-name { font-size: 15px; letter-spacing: .19em; font-weight: 850; line-height: 1.1; }
+    .brand-sub { color: var(--muted); font-size: 10px; letter-spacing: .14em; margin-top: 4px; }
+    .icon-btn { width: 44px; height: 44px; flex: none; border-radius: 14px; color: #b8c8dd; border: 1px solid var(--line); background: rgba(17,24,39,.84); display: grid; place-items: center; }
+    .icon-btn svg { width: 18px; height: 18px; }
+    @media (max-width: 380px) { .brand-sub { display: none; } }
+
+    /* Selettore del giorno */
+    .daybar { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 15px; }
+    .day-controls { display: flex; align-items: center; gap: 2px; flex: 1 1 auto; min-width: 0; }
+    .day-arrow { border: 0; width: 44px; height: 44px; flex: none; border-radius: 12px; background: rgba(255,255,255,.055); color: #b8c8dd; font-size: 24px; line-height: 1; }
+    .day-name { position: relative; flex: 1 1 auto; min-width: 0; height: 44px; display: grid; place-items: center; font-size: 15px; font-weight: 750; text-transform: capitalize; white-space: nowrap; overflow: hidden; cursor: pointer; border-radius: 12px; }
+    .day-name:hover { background: rgba(255,255,255,.04); }
+    .day-picker { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+    .today-btn { color: var(--cyan); font-size: 11px; font-weight: 750; background: transparent; border: 0; min-height: 44px; min-width: 48px; padding: 0 6px; flex: none; }
+
+    /* Superfici */
+    .panel { background: linear-gradient(150deg, rgba(19,29,46,.96), rgba(14,21,34,.96)); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+    .eyebrow { color: #9cb0c5; font-size: 10px; letter-spacing: .16em; text-transform: uppercase; font-weight: 750; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; animation: fade .38s cubic-bezier(.2,.8,.2,1) both; }
+    @keyframes fade { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+    /* Dashboard */
+    .hero { position: relative; overflow: hidden; padding: 26px 20px 20px; margin-bottom: 12px; text-align: center; background: linear-gradient(125deg, rgba(16,49,57,.92), rgba(18,28,48,.98) 58%, rgba(42,28,68,.92)); border-color: rgba(80,243,223,.18); }
+    .hero:before { content: ""; position: absolute; width: 250px; height: 250px; right: -105px; top: -130px; border-radius: 50%; border: 1px solid rgba(80,243,223,.18); box-shadow: 0 0 0 22px rgba(80,243,223,.025), 0 0 0 48px rgba(80,243,223,.02); pointer-events: none; }
+    .kcal-big { position: relative; margin: 10px 0 4px; line-height: 1; font-variant-numeric: tabular-nums; }
+    .kcal-big span { font-size: clamp(60px, 18vw, 92px); font-weight: 850; letter-spacing: -.055em; background: linear-gradient(120deg, #eafffb, #7ff7e8 45%, #7fb8ff); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 22px rgba(80,243,223,.28)); }
+    .kcal-big small { display: block; margin-top: 4px; font-size: 13px; font-weight: 750; letter-spacing: .2em; color: #9cb0c5; }
+    .hero-sub { position: relative; color: var(--muted); font-size: 12px; margin: 10px 0 20px; }
+    .macros { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+    .macro { padding: 12px 6px 11px; border-radius: 16px; background: rgba(8,13,22,.55); border: 1px solid var(--line); min-width: 0; }
+    .macro-label { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--muted); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+    .macro-label i { width: 7px; height: 7px; border-radius: 50%; flex: none; background: currentColor; box-shadow: 0 0 9px currentColor; }
+    .macro-val { margin-top: 7px; font-size: 22px; font-weight: 800; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+    .macro-val small { font-size: 12px; color: var(--muted); font-weight: 700; margin-left: 2px; letter-spacing: 0; }
+    .m-carb { color: var(--c-carb); } .m-prot { color: var(--c-prot); } .m-fat { color: var(--c-fat); }
+    .m-carb .macro-label, .m-prot .macro-label, .m-fat .macro-label { color: inherit; }
+    .macro-label b { color: var(--muted); font-weight: 700; }
+    .chart-card { padding: 16px 14px 14px; margin-bottom: 12px; }
+    .chart-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+    .card-title { font-size: 14px; font-weight: 800; }
+    .seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 12px; background: rgba(255,255,255,.05); }
+    .seg button { border: 0; background: transparent; color: #8fa0b6; min-width: 38px; min-height: 32px; padding: 0 8px; border-radius: 9px; font-size: 11px; font-weight: 750; }
+    .seg button.on { background: rgba(80,243,223,.14); color: var(--cyan); }
+    .chart-box { position: relative; width: 100%; user-select: none; -webkit-user-select: none; }
+    .chart-box svg { display: block; touch-action: pan-y; overflow: visible; }
+    .tip { position: absolute; top: 0; z-index: 3; pointer-events: none; padding: 7px 10px; border-radius: 11px; background: rgba(8,13,22,.94); border: 1px solid rgba(80,243,223,.3); box-shadow: 0 8px 26px rgba(0,0,0,.45); font-size: 11px; line-height: 1.45; white-space: nowrap; transform: translate(-50%, -4px); }
+    .tip b { display: block; font-size: 15px; letter-spacing: -.03em; color: var(--cyan); }
+    .tip span { color: var(--muted); }
+    .chart-note { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-top: 8px; color: var(--muted); font-size: 10px; line-height: 1.5; }
+
+    /* Form e bottoni */
+    .section-title { font-size: 14px; font-weight: 800; margin-bottom: 13px; letter-spacing: -.01em; }
+    .form-label { display: block; color: #9aa9bd; font-size: 10px; font-weight: 700; letter-spacing: .05em; margin: 0 0 6px 2px; text-transform: uppercase; }
+    .field { width: 100%; min-height: 46px; padding: 12px; border: 1px solid rgba(161,184,214,.17); border-radius: 13px; background: #0b1220; color: var(--text); outline: none; font-size: 16px; }
+    .field:focus { border-color: rgba(80,243,223,.55); box-shadow: 0 0 0 3px rgba(80,243,223,.08); }
+    .field.invalid { border-color: rgba(255,113,133,.7); }
+    select.field { appearance: none; -webkit-appearance: none; padding-right: 36px; background: #0b1220 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%238492a9' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 12px center / 16px; }
+    select.field option, select.field optgroup { background: #0f1726; color: var(--text); }
+    .amount-field { font-size: 28px; font-weight: 850; letter-spacing: -.04em; padding: 12px 14px; font-variant-numeric: tabular-nums; }
+    .stack { display: grid; gap: 13px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .primary { min-height: 48px; border: 0; border-radius: 14px; padding: 0 17px; background: linear-gradient(110deg, #5cf2df, #67baff); color: #07151b; font-size: 13px; font-weight: 850; box-shadow: 0 7px 20px rgba(80,243,223,.15); }
+    .primary.wide { width: 100%; }
+    .primary:active, .secondary:active { transform: scale(.97); }
+    .secondary { min-height: 44px; border: 1px solid var(--line); border-radius: 13px; padding: 0 14px; background: rgba(255,255,255,.045); color: #c7d4e5; font-size: 12px; font-weight: 700; }
+    .danger { color: #ff9aa8; border-color: rgba(255,113,133,.25); }
+    .link-btn { background: none; border: 0; color: var(--cyan); font-size: 12px; font-weight: 700; padding: 8px 2px; min-height: 36px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+    .chip { min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: rgba(17,24,39,.7); color: #b9c7d9; font-size: 12px; font-weight: 700; }
+    .chip.sel { background: rgba(80,243,223,.14); border-color: rgba(80,243,223,.6); color: var(--cyan); }
+    .chip.quick { min-width: 58px; padding: 0 12px; font-variant-numeric: tabular-nums; }
+    .preview { min-height: 44px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; padding: 10px 13px; border-radius: 13px; background: rgba(80,243,223,.06); border: 1px dashed rgba(80,243,223,.25); font-size: 12px; color: #b6c4d6; font-variant-numeric: tabular-nums; }
+    .preview b { font-size: 17px; letter-spacing: -.03em; color: var(--cyan); }
+    .preview .muted { color: var(--muted); }
+    .form-msg { min-height: 0; color: var(--danger); font-size: 12px; line-height: 1.5; }
+    .form-msg:empty { display: none; }
+    .hint { color: var(--muted); font-size: 11px; line-height: 1.5; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-top: -3px; }
+    .hint.warn { color: #ffcf8a; }
+    .hint button { background: none; border: 0; color: var(--cyan); font-weight: 750; font-size: 11px; padding: 6px 2px; min-height: 32px; }
+    .form-actions { display: flex; gap: 9px; }
+    .form-actions > * { flex: 1; }
+    .addpanel, .foodform, .daysum { padding: 17px 16px; margin-bottom: 12px; }
+    .daysum { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+    .daysum strong { font-size: 24px; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+    .daysum strong small { font-size: 12px; color: var(--muted); letter-spacing: 0; margin-left: 3px; }
+    .daysum .sum-macros { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .sum-macros .m-carb, .sum-macros .m-prot, .sum-macros .m-fat { font-weight: 700; }
+    .prop { padding: 13px; border-radius: 15px; border: 1px solid rgba(255,209,102,.3); background: rgba(255,209,102,.06); display: grid; gap: 10px; font-size: 12px; line-height: 1.5; color: #e9dfc4; }
+
+    /* Elenchi */
+    .meal-head { display: flex; justify-content: space-between; align-items: baseline; margin: 18px 3px 8px; }
+    .meal-head:first-child { margin-top: 4px; }
+    .meal-name { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #b9c7d9; }
+    .meal-kcal { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .tx-list { display: grid; gap: 8px; }
+    .tx-row { display: flex; align-items: center; gap: 11px; padding: 12px 12px 10px; border: 1px solid var(--line); background: rgba(17,24,39,.72); border-radius: 17px; }
+    .tx-main { min-width: 0; flex: 1; }
+    .tx-name { font-size: 13px; font-weight: 750; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .tx-meta { color: var(--muted); font-size: 11px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .tx-meta .m-carb, .tx-meta .m-prot, .tx-meta .m-fat { font-weight: 700; }
+    .tx-side { text-align: right; flex: none; }
+    .tx-amount { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+    .tx-amount small { font-size: 10px; color: var(--muted); font-weight: 700; margin-left: 2px; letter-spacing: 0; }
+    .tx-actions { display: flex; gap: 2px; justify-content: flex-end; margin-top: 2px; }
+    .tiny { background: none; border: 0; color: #8fa0b6; padding: 0 6px; min-height: 34px; font-size: 11px; font-weight: 700; }
+    .tiny.go { color: var(--cyan); }
+    .tiny.del { color: #ff9aa8; }
+    .toolbar { display: flex; gap: 8px; margin: 18px 0 12px; }
+    .search { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 13px; background: var(--panel); color: var(--text); padding: 12px; outline: none; font-size: 16px; min-height: 46px; }
+    .search:focus { border-color: rgba(80,243,223,.55); }
+    .empty { text-align: center; padding: 26px 16px; border: 1px dashed rgba(154,177,207,.2); border-radius: 18px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+    .empty strong { display: block; color: #dce8f7; font-size: 14px; margin-bottom: 4px; }
+    .empty .primary { margin-top: 14px; }
+    .boot { position: fixed; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 13px; z-index: 5; }
+    .fatal { padding: 18px; margin: 10px 0 16px; border-radius: 18px; border: 1px solid rgba(255,113,133,.35); background: rgba(255,113,133,.07); color: #ffc2cb; font-size: 13px; line-height: 1.6; }
+    .fatal code { background: rgba(255,255,255,.08); padding: 1px 6px; border-radius: 6px; color: #fff; }
+
+    /* Navigazione in basso e pulsante + */
+    .bottom-nav { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; z-index: 20; width: min(100%, 760px); padding: 10px max(18px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; background: rgba(9,13,22,.91); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); border-top: 1px solid var(--line); }
+    .nav-btn { border: 0; background: transparent; color: #718198; border-radius: 14px; padding: 8px 4px 5px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; }
+    .nav-btn svg { width: 20px; height: 20px; }
+    .nav-btn.active { color: var(--cyan); background: rgba(80,243,223,.075); }
+
+    /* Finestre e avvisi */
+    .modal-backdrop { position: fixed; inset: 0; z-index: 50; padding: 16px; background: rgba(2,5,11,.72); backdrop-filter: blur(9px); display: flex; align-items: flex-end; justify-content: center; opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility 0s linear .25s; }
+    .modal-backdrop.open { opacity: 1; visibility: visible; transition: opacity .25s ease; }
+    .modal { width: min(100%, 520px); max-height: min(92dvh, 780px); overflow: auto; border-radius: 25px 25px 20px 20px; padding: 20px; padding-bottom: max(20px, env(safe-area-inset-bottom)); background: linear-gradient(150deg, #172337, #0e1726); border: 1px solid rgba(164,192,225,.2); box-shadow: 0 20px 80px rgba(0,0,0,.5); transform: translateY(44px) scale(.98); transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+    .modal-backdrop.open .modal { transform: none; }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .modal-title { font-size: 16px; font-weight: 850; }
+    .close-btn { width: 36px; height: 36px; border: 0; border-radius: 11px; background: rgba(255,255,255,.08); color: #c6d4e6; font-size: 20px; }
+    .edit-food { display: grid; gap: 3px; padding: 11px 13px; border-radius: 13px; background: rgba(255,255,255,.04); }
+    .edit-food span { color: var(--muted); font-size: 11px; }
+    .toast { position: fixed; left: 50%; transform: translate(-50%, 15px); bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 80; max-width: calc(100% - 28px); display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 15px; border: 1px solid rgba(80,243,223,.25); border-radius: 14px; background: #142b2d; color: #dffffa; font-size: 12px; box-shadow: 0 8px 30px rgba(0,0,0,.35); opacity: 0; pointer-events: none; transition: opacity .25s ease, transform .25s ease; }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+    .toast button { background: rgba(80,243,223,.14); border: 0; color: var(--cyan); font-weight: 800; font-size: 11px; border-radius: 9px; min-height: 32px; padding: 0 11px; white-space: nowrap; }
+    .account-email { color: var(--muted); font-size: 12px; margin-bottom: 14px; overflow-wrap: anywhere; }
+    @media (max-width: 420px) { .app { padding-left: max(13px, env(safe-area-inset-left)); padding-right: max(13px, env(safe-area-inset-right)); } .macro-val { font-size: 19px; } }
+    @media (max-width: 340px) { .grid2 { grid-template-columns: 1fr; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <div class="boot" id="boot">Carico i tuoi dati…</div>
+
+  <div class="app hidden" id="app">
+    <header class="topbar">
+      <a class="back-app" href="./" aria-label="Torna alla scelta delle app"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l-6 6 6 6"/></svg><span>App</span></a>
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#64f9e6" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12.5h17a8.5 8.5 0 0 1-17 0z"/><path d="M9 4.5c-1.1 1.3 1 2.1 0 3.7M14.5 4.5c-1.1 1.3 1 2.1 0 3.7"/></svg></div>
+        <div><div class="brand-name">NEON</div><div class="brand-sub">FOOD, DIALED IN</div></div>
+      </div>
+      <button class="icon-btn" id="btnAccount" type="button" aria-label="Account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c.7-3.7 3.5-5.6 7-5.6s6.3 1.9 7 5.6"/></svg></button>
+    </header>
+
+    <div id="fatal"></div>
+
+    <div class="daybar" id="daybar">
+      <div class="day-controls">
+        <button class="day-arrow" id="dayPrev" type="button" aria-label="Giorno precedente">‹</button>
+        <label class="day-name" aria-label="Scegli una data"><span id="dayLabel"></span><input class="day-picker" id="dayPicker" type="date" /></label>
+        <button class="day-arrow" id="dayNext" type="button" aria-label="Giorno successivo">›</button>
+      </div>
+      <button class="today-btn" id="dayToday" type="button">OGGI</button>
+    </div>
+
+    <!-- DASHBOARD -->
+    <section class="tab-panel active" id="tab-oggi">
+      <div class="panel hero">
+        <div class="eyebrow">Calorie assunte</div>
+        <div class="kcal-big"><span id="kcalBig">0</span><small>KCAL</small></div>
+        <div class="hero-sub" id="heroSub"></div>
+        <div class="macros">
+          <div class="macro m-carb"><div class="macro-label"><i></i>Carboidrati</div><div class="macro-val"><span id="mCarb">0</span><small>g</small></div></div>
+          <div class="macro m-prot"><div class="macro-label"><i></i>Proteine</div><div class="macro-val"><span id="mProt">0</span><small>g</small></div></div>
+          <div class="macro m-fat"><div class="macro-label"><i></i>Grassi</div><div class="macro-val"><span id="mFat">0</span><small>g</small></div></div>
+        </div>
+      </div>
+      <div class="panel chart-card">
+        <div class="chart-head">
+          <div class="card-title">Andamento calorie</div>
+          <div class="seg" id="rangeSeg" role="group" aria-label="Periodo del grafico"><button type="button" data-r="7">7 g</button><button type="button" data-r="14">14 g</button><button type="button" data-r="30">30 g</button><button type="button" data-r="90">90 g</button></div>
+        </div>
+        <div class="chart-box" id="chartBox"></div>
+        <div class="chart-note"><span id="chartStats"></span><span>Tocca un giorno per aprirlo</span></div>
+      </div>
+      <button class="primary wide" id="goDiary" type="button">+ Aggiungi al diario</button>
+    </section>
+
+    <!-- DIARIO -->
+    <section class="tab-panel" id="tab-diario">
+      <div class="panel addpanel">
+        <div class="section-title">Aggiungi al diario</div>
+        <div id="noFoods" class="empty hidden"><strong>Non hai ancora alimenti</strong>Salva un alimento con le sue calorie per 100 g e potrai sceglierlo qui.<br><button class="primary" id="goFoods" type="button">Crea il primo alimento</button></div>
+        <form class="stack" id="addForm" novalidate>
+          <div><div class="form-label">Pasto</div><div class="chips" id="mealChips" role="radiogroup" aria-label="Pasto"></div></div>
+          <div>
+            <label class="form-label" for="foodSearch">Alimento</label>
+            <input class="field" id="foodSearch" type="search" placeholder="Cerca tra i tuoi alimenti…" autocomplete="off" style="margin-bottom:8px" />
+            <select class="field" id="foodSelect" aria-label="Scegli un alimento"></select>
+          </div>
+          <div>
+            <label class="form-label" for="gramsIn">Quantità (grammi)</label>
+            <input class="field amount-field" id="gramsIn" inputmode="decimal" autocomplete="off" placeholder="0" />
+            <div class="chips" id="quickGrams" style="margin-top:9px"></div>
+          </div>
+          <div class="preview" id="addPreview"></div>
+          <div class="form-msg" id="addMsg" role="alert"></div>
+          <button class="primary wide" id="addBtn" type="submit">Aggiungi al diario</button>
+        </form>
+      </div>
+      <div class="panel daysum hidden" id="daySum"></div>
+      <div id="diaryList"></div>
+    </section>
+
+    <!-- ALIMENTI -->
+    <section class="tab-panel" id="tab-alimenti">
+      <div class="panel foodform">
+        <div class="section-title" id="foodFormTitle">Nuovo alimento</div>
+        <form class="stack" id="foodForm" novalidate>
+          <div><label class="form-label" for="fName">Nome alimento</label><input class="field" id="fName" maxlength="80" autocomplete="off" placeholder="Es. Pasta di semola, cruda" /></div>
+          <div class="grid2">
+            <div><label class="form-label" for="fKcal">Calorie / 100 g</label><input class="field" id="fKcal" inputmode="decimal" autocomplete="off" placeholder="kcal" /></div>
+            <div><label class="form-label" for="fCarb">Carboidrati / 100 g</label><input class="field" id="fCarb" inputmode="decimal" autocomplete="off" placeholder="g" /></div>
+            <div><label class="form-label" for="fProt">Proteine / 100 g</label><input class="field" id="fProt" inputmode="decimal" autocomplete="off" placeholder="g" /></div>
+            <div><label class="form-label" for="fFat">Grassi / 100 g</label><input class="field" id="fFat" inputmode="decimal" autocomplete="off" placeholder="g" /></div>
+          </div>
+          <div class="hint hidden" id="kcalHint"></div>
+          <div class="form-msg" id="foodMsg" role="alert"></div>
+          <div class="prop hidden" id="propBox"></div>
+          <div class="form-actions"><button class="secondary hidden" id="foodCancel" type="button">Annulla</button><button class="primary" id="foodSave" type="submit">Salva alimento</button></div>
+        </form>
+      </div>
+      <div class="toolbar"><input class="search" id="foodFilter" type="search" placeholder="Cerca tra i tuoi alimenti…" autocomplete="off" aria-label="Cerca alimento" /></div>
+      <div class="tx-list" id="foodList"></div>
+    </section>
+
+    <nav class="bottom-nav" aria-label="Sezioni">
+      <button class="nav-btn active" data-tab="oggi" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V9M10 18V5M16 18v-7M21 20H3"/></svg>Oggi</button>
+      <button class="nav-btn" data-tab="diario" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h11a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6z"/><path d="M6 3.5v17M10 8.5h5M10 12h5"/></svg>Diario</button>
+      <button class="nav-btn" data-tab="alimenti" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12.5h17a8.5 8.5 0 0 1-17 0z"/><path d="M9 4.5c-1.1 1.3 1 2.1 0 3.7M14.5 4.5c-1.1 1.3 1 2.1 0 3.7"/></svg>Alimenti</button>
+    </nav>
+  </div>
+
+  <div class="modal-backdrop" id="modalBack"><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================= Configurazione e utilità ================= */
+  var cfg = window.NEON_SUPABASE_CONFIG || {};
+  var T_FOOD = 'cibo_alimenti', T_LOG = 'cibo_registro';
+  var MEALS = [['colazione', 'Colazione'], ['pranzo', 'Pranzo'], ['spuntino', 'Spuntino'], ['cena', 'Cena']];
+  var QUICK = [50, 100, 150, 200, 250];
+  var sb = null, user = null;
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function rid() { return Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4); }
+  function lsGet(k, d) { try { var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* facoltativo */ } }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  var f0 = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 0 });
+  var f1 = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  var fG = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 });
+  function kc(n) { return f0.format(Math.round(n)); }
+  function gm(n) { return f1.format(Math.round(n * 10) / 10); }
+
+  /* Date: sempre stringhe locali AAAA-MM-GG */
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function parseDay(s) { var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function addDays(s, n) { var d = parseDay(s); d.setDate(d.getDate() + n); return ymd(d); }
+  function diffDays(a, b) { return Math.round((parseDay(a) - parseDay(b)) / 864e5); }
+  function today() { return ymd(new Date()); }
+  function dayLabel(s) {
+    var n = diffDays(s, today());
+    if (n === 0) return 'Oggi';
+    if (n === -1) return 'Ieri';
+    if (n === 1) return 'Domani';
+    var d = parseDay(s), opt = { weekday: 'short', day: 'numeric', month: 'short' };
+    if (d.getFullYear() !== new Date().getFullYear()) opt.year = 'numeric';
+    return new Intl.DateTimeFormat('it-IT', opt).format(d);
+  }
+  function longDay(s) { return new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }).format(parseDay(s)); }
+
+  /* Numeri inseriti dall'utente: accetta la virgola, rifiuta tutto il resto */
+  function parseNum(str) {
+    var t = String(str).trim().replace(',', '.');
+    if (!/^(\d+\.?\d*|\.\d+)$/.test(t)) return NaN;
+    return Number(t);
+  }
+
+  /* Valori nutrizionali: grammi x valori per 100 g / 100 */
+  function nutr(e) { var m = e.grams / 100; return { k: e.kcal_100 * m, c: e.carb_100 * m, p: e.prot_100 * m, f: e.fat_100 * m }; }
+  function sumOf(list) {
+    var t = { k: 0, c: 0, p: 0, f: 0 };
+    list.forEach(function (e) { var n = nutr(e); t.k += n.k; t.c += n.c; t.p += n.p; t.f += n.f; });
+    return t;
+  }
+
+  /* ================= Stato ================= */
+  var foods = new Map();      // id -> alimento
+  var entries = new Map();    // id -> registrazione
+  var lo = null, hi = null;   // giorni già caricati (intervallo continuo)
+  var loadedFoods = false;
+  var tab = 'oggi', sel = today(), viewEnd = today();
+  var rangeDays = [7, 14, 30, 90].indexOf(lsGet('cibo-range', 14)) >= 0 ? lsGet('cibo-range', 14) : 14;
+  var meal = mealAuto(), selFood = '', searchQ = '', gramsTouched = false;
+  var editingFood = null, foodFilterQ = '';
+  var lastGrams = lsGet('cibo-last', {}) || {};
+  var recentList = lsGet('cibo-recent', []) || [];
+
+  function mealAuto() { var h = new Date().getHours(); return h < 11 ? 'colazione' : h < 15 ? 'pranzo' : h < 18 ? 'spuntino' : 'cena'; }
+  function byName(a, b) { return a.name.localeCompare(b.name, 'it', { sensitivity: 'base' }); }
+  function isMissing(e) { return !!e && (e.code === 'PGRST205' || e.code === '42P01' || /could not find the table|does not exist/i.test(e.message || '')); }
+
+  /* ================= Dati (Supabase) ================= */
+  function ok(res) { if (res && res.error) throw res.error; return res; }
+  async function pageAll(build) {
+    var rows = [], from = 0, size = 1000;
+    for (;;) {
+      var res = ok(await build().range(from, from + size - 1));
+      var d = res.data || [];
+      rows = rows.concat(d);
+      if (d.length < size) break;
+      from += size;
+    }
+    return rows;
+  }
+  function normFood(r) { return { id: r.id, name: String(r.name || ''), kcal: +r.kcal || 0, carb: +r.carb || 0, prot: +r.prot || 0, fat: +r.fat || 0 }; }
+  function normEntry(r) {
+    return { id: r.id, day: String(r.day).slice(0, 10), meal: r.meal || 'spuntino', food_id: r.food_id || null, name: String(r.name || ''),
+      grams: +r.grams || 0, kcal_100: +r.kcal_100 || 0, carb_100: +r.carb_100 || 0, prot_100: +r.prot_100 || 0, fat_100: +r.fat_100 || 0, created_at: r.created_at || '' };
+  }
+  var ENTRY_COLS = 'id,day,meal,food_id,name,grams,kcal_100,carb_100,prot_100,fat_100,created_at';
+  function fetchFoods() { return pageAll(function () { return sb.from(T_FOOD).select('id,name,kcal,carb,prot,fat').order('name').order('id'); }); }
+  function fetchEntries(a, b) { return pageAll(function () { return sb.from(T_LOG).select(ENTRY_COLS).gte('day', a).lte('day', b).order('day').order('created_at').order('id'); }); }
+
+  var loading = false, wantMore = false;
+  function needRange() {
+    var start = addDays(viewEnd, -(rangeDays - 1));
+    return [start < sel ? start : sel, viewEnd > sel ? viewEnd : sel];
+  }
+  async function ensureRange() {
+    if (!sb || !loadedFoods) return;
+    var n = needRange();
+    if (lo !== null && n[0] >= lo && n[1] <= hi) return;
+    if (loading) { wantMore = true; return; }
+    loading = true;
+    try {
+      var jobs = [];
+      if (lo === null) jobs.push([n[0], n[1]]);
+      else { if (n[0] < lo) jobs.push([n[0], addDays(lo, -1)]); if (n[1] > hi) jobs.push([addDays(hi, 1), n[1]]); }
+      for (var i = 0; i < jobs.length; i++) {
+        var rows = await fetchEntries(jobs[i][0], jobs[i][1]);
+        rows.forEach(function (r) { var e = normEntry(r); entries.set(e.id, e); });
+      }
+      lo = lo === null ? n[0] : (n[0] < lo ? n[0] : lo);
+      hi = hi === null ? n[1] : (n[1] > hi ? n[1] : hi);
+    } catch (e) { console.error(e); toast('Non riesco a leggere i dati. Controlla la connessione.'); }
+    loading = false;
+    if (wantMore) { wantMore = false; ensureRange(); }
+    render();
+  }
+
+  // Le scritture passano in coda una alla volta; se una fallisce si ricarica tutto dal cloud.
+  var queue = Promise.resolve(), queued = 0, needsRefetch = false, refetchTimer = null;
+  function enqueue(fn) {
+    queued++;
+    queue = queue.then(fn).catch(function (e) {
+      console.error(e); needsRefetch = true;
+      toast(isMissing(e) ? 'Tabelle mancanti: esegui supabase-cibo.sql su Supabase.' : 'Non sono riuscito a salvare. Ricarico i dati.');
+    }).then(function () { queued--; if (!queued && needsRefetch) { needsRefetch = false; scheduleRefetch(0); } });
+  }
+  function mine(q) { return q.eq('user_id', user.id); }
+  function scheduleRefetch(ms) { clearTimeout(refetchTimer); refetchTimer = setTimeout(refetchAll, ms); }
+  async function refetchAll() {
+    try {
+      var fr = await fetchFoods();
+      var er = lo === null ? [] : await fetchEntries(lo, hi);
+      if (queued) { needsRefetch = true; return; }
+      foods = new Map(); fr.forEach(function (r) { var f = normFood(r); foods.set(f.id, f); });
+      entries = new Map(); er.forEach(function (r) { var e = normEntry(r); entries.set(e.id, e); });
+      render();
+    } catch (e) { console.error(e); }
+  }
+  function onRemote() { if (queued) { needsRefetch = true; return; } scheduleRefetch(500); }
+
+  function entryRow(e) {
+    return { user_id: user.id, id: e.id, day: e.day, meal: e.meal, food_id: e.food_id, name: e.name, grams: e.grams,
+      kcal_100: e.kcal_100, carb_100: e.carb_100, prot_100: e.prot_100, fat_100: e.fat_100 };
+  }
+  function foodRow(f) { return { user_id: user.id, id: f.id, name: f.name, kcal: f.kcal, carb: f.carb, prot: f.prot, fat: f.fat }; }
+  function dbInsertEntry(e) { enqueue(async function () { ok(await sb.from(T_LOG).insert(entryRow(e))); }); }
+  function dbDeleteEntry(id) { enqueue(async function () { ok(await mine(sb.from(T_LOG).delete().eq('id', id))); }); }
+  function dbInsertFood(f) { enqueue(async function () { ok(await sb.from(T_FOOD).insert(foodRow(f))); }); }
+
+  /* ================= Interfaccia generale ================= */
+  var toastTimer = null;
+  function toast(msg, label, fn) {
+    var t = $('toast'); t.textContent = '';
+    var s = document.createElement('span'); s.textContent = msg; t.append(s);
+    if (label) { var b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = function () { t.classList.remove('show'); fn(); }; t.append(b); }
+    t.classList.add('show'); clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, label ? 6000 : 2800);
+  }
+  function openModal(html) {
+    $('modal').innerHTML = html; $('modalBack').classList.add('open');
+    var f = $('modal').querySelector('input:not([type=hidden])'); if (f) setTimeout(function () { f.focus(); }, 60);
+  }
+  function closeModal() { $('modalBack').classList.remove('open'); }
+  $('modalBack').addEventListener('mousedown', function (e) { if (e.target === this) closeModal(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
+  $('modal').addEventListener('click', function (e) { if (e.target.closest('[data-close]')) closeModal(); });
+
+  function go(t) { if (location.hash !== '#' + t) location.hash = '#' + t; else setTab(t); }
+  function setTab(t) {
+    if (['oggi', 'diario', 'alimenti'].indexOf(t) < 0) t = 'oggi';
+    tab = t;
+    ['oggi', 'diario', 'alimenti'].forEach(function (k) { $('tab-' + k).classList.toggle('active', k === t); });
+    document.querySelectorAll('.nav-btn').forEach(function (b) { b.classList.toggle('active', b.dataset.tab === t); });
+    $('daybar').classList.toggle('hidden', t === 'alimenti');
+    render();
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', function () { setTab(location.hash.replace('#', '')); });
+  document.querySelectorAll('.nav-btn').forEach(function (b) { b.addEventListener('click', function () { go(b.dataset.tab); }); });
+  $('goDiary').addEventListener('click', function () { go('diario'); setTimeout(focusAdd, 120); });
+  $('goFoods').addEventListener('click', function () { go('alimenti'); setTimeout(function () { $('fName').focus(); }, 120); });
+  function focusAdd() { if (window.matchMedia && matchMedia('(pointer:fine)').matches) $('foodSearch').focus(); }
+
+  /* Giorno selezionato */
+  function setSel(d) {
+    sel = d;
+    var start = addDays(viewEnd, -(rangeDays - 1));
+    if (d > viewEnd) viewEnd = d;
+    else if (d < start) { var e = addDays(d, Math.floor(rangeDays / 2)); viewEnd = e > today() ? (today() >= d ? today() : d) : e; }
+    ensureRange(); render();
+  }
+  $('dayPrev').addEventListener('click', function () { setSel(addDays(sel, -1)); });
+  $('dayNext').addEventListener('click', function () { setSel(addDays(sel, 1)); });
+  $('dayToday').addEventListener('click', function () { setSel(today()); });
+  $('dayPicker').addEventListener('change', function () { if (this.value) setSel(this.value); });
+  $('dayPicker').addEventListener('click', function () { try { if (this.showPicker) this.showPicker(); } catch (e) { /* il browser aprirà il selettore da solo */ } });
+
+  /* ================= Rendering ================= */
+  var ver = 0, idxCache = null, idxVer = -1;
+  function dayIndex() {
+    if (idxVer === ver && idxCache) return idxCache;
+    var m = new Map();
+    entries.forEach(function (e) { var a = m.get(e.day); if (!a) { a = []; m.set(e.day, a); } a.push(e); });
+    idxCache = m; idxVer = ver; return m;
+  }
+  function render() {
+    ver++;
+    $('dayLabel').textContent = dayLabel(sel);
+    $('dayPicker').value = sel;
+    $('dayNext').setAttribute('aria-label', 'Giorno successivo');
+    if (tab === 'oggi') renderToday();
+    if (tab === 'diario') renderDiary();
+    if (tab === 'alimenti') renderFoods();
+  }
+
+  /* ---- Dashboard ---- */
+  function renderToday() {
+    var list = dayIndex().get(sel) || [], t = sumOf(list);
+    $('kcalBig').textContent = kc(t.k);
+    $('mCarb').textContent = gm(t.c); $('mProt').textContent = gm(t.p); $('mFat').textContent = gm(t.f);
+    $('heroSub').textContent = list.length ? list.length + (list.length === 1 ? ' alimento registrato' : ' alimenti registrati') + ' · ' + longDay(sel) : 'Nessun alimento registrato · ' + longDay(sel);
+    document.querySelectorAll('#rangeSeg button').forEach(function (b) { b.classList.toggle('on', +b.dataset.r === rangeDays); });
+    drawChart();
+  }
+  $('rangeSeg').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    rangeDays = +b.dataset.r; lsSet('cibo-range', rangeDays);
+    var start = addDays(viewEnd, -(rangeDays - 1));
+    if (sel < start) viewEnd = addDays(sel, Math.floor(rangeDays / 2)) > today() ? today() : addDays(sel, Math.floor(rangeDays / 2));
+    if (sel > viewEnd) viewEnd = sel;
+    ensureRange(); render();
+  });
+
+  function niceTop(max) {
+    if (max <= 0) return 1000;
+    var raw = max * 1.08 / 4, steps = [50, 100, 150, 200, 250, 300, 400, 500, 600, 750, 1000, 1500, 2000];
+    for (var i = 0; i < steps.length; i++) if (steps[i] >= raw) return steps[i] * 4;
+    return Math.ceil(raw / 500) * 2000;
+  }
+  function monoPath(p) {
+    var n = p.length, dx = [], m = [], t = [], i;
+    for (i = 0; i < n - 1; i++) { dx[i] = p[i + 1].x - p[i].x; m[i] = (p[i + 1].y - p[i].y) / dx[i]; }
+    t[0] = m[0]; t[n - 1] = m[n - 2];
+    for (i = 1; i < n - 1; i++) t[i] = (m[i - 1] * m[i] <= 0) ? 0 : (m[i - 1] + m[i]) / 2;
+    for (i = 0; i < n - 1; i++) {
+      if (m[i] === 0) { t[i] = 0; t[i + 1] = 0; continue; }
+      var a = t[i] / m[i], b = t[i + 1] / m[i], s = a * a + b * b;
+      if (s > 9) { var k = 3 / Math.sqrt(s); t[i] = k * a * m[i]; t[i + 1] = k * b * m[i]; }
+    }
+    var d = 'M' + p[0].x.toFixed(1) + ' ' + p[0].y.toFixed(1);
+    for (i = 0; i < n - 1; i++) {
+      var h = dx[i] / 3;
+      d += ' C' + (p[i].x + h).toFixed(1) + ' ' + (p[i].y + t[i] * h).toFixed(1) + ' ' + (p[i + 1].x - h).toFixed(1) + ' ' + (p[i + 1].y - t[i + 1] * h).toFixed(1) + ' ' + p[i + 1].x.toFixed(1) + ' ' + p[i + 1].y.toFixed(1);
+    }
+    return d;
+  }
+
+  var geom = null;
+  function drawChart() {
+    var box = $('chartBox'); if (!box) return;
+    var W = Math.max(260, Math.floor(box.clientWidth || 320)), H = 218, pl = 42, pr = 14, pt = 16, pb = 28;
+    var N = rangeDays, days = [], i;
+    for (i = 0; i < N; i++) days.push(addDays(viewEnd, -(N - 1) + i));
+    var idx = dayIndex();
+    var tots = days.map(function (d) { var a = idx.get(d); return a && a.length ? sumOf(a) : null; });
+    var vals = tots.map(function (t) { return t ? t.k : null; });
+    var mx = 0; vals.forEach(function (v) { if (v !== null && v > mx) mx = v; });
+    var top = niceTop(mx), iw = W - pl - pr, ih = H - pt - pb;
+    function X(k) { return pl + (N === 1 ? iw / 2 : k * iw / (N - 1)); }
+    function Y(v) { return pt + ih * (1 - v / top); }
+    geom = { days: days, tots: tots, W: W, pl: pl, iw: iw, N: N, X: X, Y: Y };
+
+    var s = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Andamento delle calorie giorno per giorno">';
+    s += '<defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#50f3df" stop-opacity=".30"/><stop offset="1" stop-color="#50f3df" stop-opacity="0"/></linearGradient>' +
+         '<filter id="gl" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3.2"/></filter></defs>';
+    for (i = 0; i <= 4; i++) {
+      var gv = top * i / 4, gy = Y(gv).toFixed(1);
+      s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + gy + '" y2="' + gy + '" stroke="rgba(166,190,220,' + (i === 0 ? '.28' : '.09') + ')" stroke-dasharray="' + (i === 0 ? '0' : '3 5') + '"/>';
+      s += '<text x="' + (pl - 8) + '" y="' + (+gy + 3.5) + '" text-anchor="end" font-size="10" fill="#8492a9">' + f0.format(gv) + '</text>';
+    }
+    var step = N <= 7 ? 1 : N <= 14 ? 2 : N <= 30 ? 5 : 15;
+    for (i = 0; i < N; i++) if ((N - 1 - i) % step === 0) {
+      var dd = parseDay(days[i]);
+      s += '<text x="' + X(i).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="10" fill="#8492a9">' + dd.getDate() + '/' + (dd.getMonth() + 1) + '</text>';
+    }
+    // tratti continui di giorni con registrazioni
+    var runs = [], cur = [];
+    for (i = 0; i < N; i++) {
+      if (vals[i] !== null) cur.push({ x: X(i), y: Y(vals[i]) });
+      else if (cur.length) { runs.push(cur); cur = []; }
+    }
+    if (cur.length) runs.push(cur);
+    var base = Y(0).toFixed(1);
+    runs.forEach(function (r) {
+      if (r.length < 2) return;
+      var d = monoPath(r);
+      s += '<path d="' + d + ' L' + r[r.length - 1].x.toFixed(1) + ' ' + base + ' L' + r[0].x.toFixed(1) + ' ' + base + ' Z" fill="url(#ga)"/>';
+      s += '<path d="' + d + '" fill="none" stroke="#50f3df" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity=".55" filter="url(#gl)"/>';
+      s += '<path d="' + d + '" fill="none" stroke="#50f3df" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>';
+    });
+    // giorno selezionato
+    var si = days.indexOf(sel);
+    if (si >= 0) s += '<line x1="' + X(si).toFixed(1) + '" x2="' + X(si).toFixed(1) + '" y1="' + pt + '" y2="' + base + '" stroke="rgba(80,243,223,.45)" stroke-dasharray="2 4"/>';
+    for (i = 0; i < N; i++) {
+      var cx = X(i).toFixed(1);
+      if (vals[i] === null) { s += '<circle cx="' + cx + '" cy="' + base + '" r="' + (N > 31 ? 1.2 : 2) + '" fill="rgba(132,146,169,.55)"/>'; continue; }
+      var cy = Y(vals[i]).toFixed(1);
+      if (i === si) s += '<circle cx="' + cx + '" cy="' + cy + '" r="9" fill="#50f3df" opacity=".25" filter="url(#gl)"/><circle cx="' + cx + '" cy="' + cy + '" r="5.5" fill="#50f3df" stroke="#eafffb" stroke-width="1.5"/>';
+      else if (N <= 31 || runs.some(function (r) { return r.length === 1 && Math.abs(r[0].x - X(i)) < .1; })) s += '<circle cx="' + cx + '" cy="' + cy + '" r="3.4" fill="#0b1220" stroke="#50f3df" stroke-width="1.8"/>';
+    }
+    if (si >= 0 && vals[si] === null) s += '<circle cx="' + X(si).toFixed(1) + '" cy="' + base + '" r="5" fill="none" stroke="#50f3df" stroke-width="1.6"/>';
+    s += '</svg><div class="tip hidden" id="tip"></div>';
+    box.innerHTML = s;
+
+    var have = vals.filter(function (v) { return v !== null; });
+    var avg = have.length ? have.reduce(function (a, b) { return a + b; }, 0) / have.length : 0;
+    $('chartStats').textContent = have.length ? 'Media ' + kc(avg) + ' kcal · ' + have.length + (have.length === 1 ? ' giorno' : ' giorni') + ' con registrazioni' : 'Nessuna registrazione in questo periodo';
+  }
+  (function chartEvents() {
+    var box = $('chartBox');
+    function idxOf(e) {
+      if (!geom) return -1;
+      var r = box.getBoundingClientRect(), x = (e.clientX - r.left) * (geom.W / r.width);
+      var i = geom.N === 1 ? 0 : Math.round((x - geom.pl) / (geom.iw / (geom.N - 1)));
+      return Math.max(0, Math.min(geom.N - 1, i));
+    }
+    function tip(e) {
+      var i = idxOf(e), t = $('tip'); if (i < 0 || !t) return;
+      var tot = geom.tots[i];
+      t.innerHTML = '<span>' + esc(dayLabel(geom.days[i])) + ' · ' + esc(new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short' }).format(parseDay(geom.days[i]))) + '</span>' +
+        (tot ? '<b>' + kc(tot.k) + ' kcal</b><span>C ' + gm(tot.c) + ' · P ' + gm(tot.p) + ' · G ' + gm(tot.f) + '</span>' : '<b style="color:#8492a9">—</b><span>Nessuna registrazione</span>');
+      t.classList.remove('hidden');
+      var w = t.offsetWidth, x = geom.X(i);
+      x = Math.max(w / 2, Math.min(geom.W - w / 2, x));
+      t.style.left = x + 'px';
+    }
+    box.addEventListener('pointermove', tip);
+    box.addEventListener('pointerdown', tip);
+    box.addEventListener('pointerleave', function () { var t = $('tip'); if (t) t.classList.add('hidden'); });
+    box.addEventListener('click', function (e) { var i = idxOf(e); if (i >= 0 && geom.days[i] !== sel) setSel(geom.days[i]); });
+    var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { if (tab === 'oggi') drawChart(); }, 120); });
+  })();
+
+  /* ---- Diario ---- */
+  function renderMealChips() {
+    $('mealChips').innerHTML = MEALS.map(function (m) {
+      return '<button type="button" class="chip' + (meal === m[0] ? ' sel' : '') + '" role="radio" aria-checked="' + (meal === m[0]) + '" data-meal="' + m[0] + '">' + m[1] + '</button>';
+    }).join('');
+  }
+  $('mealChips').addEventListener('click', function (e) { var b = e.target.closest('[data-meal]'); if (b) { meal = b.dataset.meal; renderMealChips(); } });
+  $('quickGrams').innerHTML = QUICK.map(function (g) { return '<button type="button" class="chip quick" data-g="' + g + '">' + g + ' g</button>'; }).join('');
+  $('quickGrams').addEventListener('click', function (e) { var b = e.target.closest('[data-g]'); if (!b) return; $('gramsIn').value = b.dataset.g; gramsTouched = true; updatePreview(); });
+
+  function recentIds() {
+    var out = [];
+    function add(id) { if (id && foods.has(id) && out.indexOf(id) < 0) out.push(id); }
+    recentList.forEach(add);
+    var arr = Array.from(entries.values()).sort(function (a, b) { return (b.day + b.created_at).localeCompare(a.day + a.created_at); });
+    arr.forEach(function (e) { add(e.food_id); });
+    return out.slice(0, 6);
+  }
+  function foodOpt(f) { return '<option value="' + esc(f.id) + '"' + (f.id === selFood ? ' selected' : '') + '>' + esc(f.name) + ' · ' + kc(f.kcal) + ' kcal/100 g</option>'; }
+  function buildSelect() {
+    var q = searchQ.trim().toLowerCase();
+    var all = Array.from(foods.values()).sort(byName);
+    var match = q ? all.filter(function (f) { return f.name.toLowerCase().indexOf(q) >= 0; }) : all;
+    var el = $('foodSelect'), html = '';
+    if (q && match.length && !match.some(function (f) { return f.id === selFood; })) { selFood = match[0].id; onFoodChanged(); }
+    if (!match.length) html = '<option value="">Nessun risultato</option>';
+    else if (q) html = match.map(foodOpt).join('');
+    else {
+      html = '<option value=""' + (selFood ? '' : ' selected') + '>Scegli un alimento…</option>';
+      var rec = recentIds().map(function (id) { return foods.get(id); });
+      if (rec.length) html += '<optgroup label="Usati di recente">' + rec.map(foodOpt).join('') + '</optgroup>';
+      html += '<optgroup label="Tutti gli alimenti">' + match.map(foodOpt).join('') + '</optgroup>';
+    }
+    el.innerHTML = html;
+    el.value = selFood && match.some(function (f) { return f.id === selFood; }) ? selFood : (q && match.length ? match[0].id : '');
+  }
+  function onFoodChanged() {
+    if (!gramsTouched || !$('gramsIn').value) { $('gramsIn').value = selFood && lastGrams[selFood] ? String(lastGrams[selFood]).replace('.', ',') : ''; gramsTouched = false; }
+  }
+  $('foodSearch').addEventListener('input', function () { searchQ = this.value; buildSelect(); updatePreview(); });
+  $('foodSearch').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('gramsIn').focus(); } });
+  $('foodSelect').addEventListener('change', function () { selFood = this.value; onFoodChanged(); updatePreview(); if (selFood && !$('gramsIn').value) $('gramsIn').focus(); });
+  $('gramsIn').addEventListener('input', function () { gramsTouched = true; updatePreview(); });
+
+  function previewHtml(f, g) {
+    if (!f || !(g > 0)) return '<span class="muted">Scegli un alimento e la quantità: i valori si calcolano da soli.</span>';
+    var m = g / 100;
+    return '<b>' + kc(f.kcal * m) + ' kcal</b><span><span class="m-carb">C ' + gm(f.carb * m) + '</span> · <span class="m-prot">P ' + gm(f.prot * m) + '</span> · <span class="m-fat">G ' + gm(f.fat * m) + '</span> g</span>';
+  }
+  function updatePreview() {
+    var f = foods.get(selFood), g = parseNum($('gramsIn').value);
+    $('addPreview').innerHTML = previewHtml(f, g);
+    $('addMsg').textContent = '';
+  }
+  $('addForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var f = foods.get(selFood), g = parseNum($('gramsIn').value), msg = $('addMsg');
+    $('gramsIn').classList.remove('invalid');
+    if (!f) { msg.textContent = 'Scegli prima un alimento.'; $('foodSelect').focus(); return; }
+    if (isNaN(g) || g <= 0) { msg.textContent = 'Inserisci la quantità in grammi (maggiore di zero).'; $('gramsIn').classList.add('invalid'); $('gramsIn').focus(); return; }
+    if (g > 10000) { msg.textContent = 'La quantità massima è 10.000 g.'; $('gramsIn').classList.add('invalid'); return; }
+    g = Math.round(g * 100) / 100;
+    var e = { id: 'e' + rid(), day: sel, meal: meal, food_id: f.id, name: f.name, grams: g, kcal_100: f.kcal, carb_100: f.carb, prot_100: f.prot, fat_100: f.fat, created_at: new Date().toISOString() };
+    entries.set(e.id, e); dbInsertEntry(e);
+    lastGrams[f.id] = g; lsSet('cibo-last', lastGrams);
+    recentList = [f.id].concat(recentList.filter(function (x) { return x !== f.id; })).slice(0, 8); lsSet('cibo-recent', recentList);
+    var n = nutr(e);
+    toast('Aggiunto: ' + f.name + ' ' + fG.format(g) + ' g · ' + kc(n.k) + ' kcal', 'Annulla', function () { entries.delete(e.id); dbDeleteEntry(e.id); render(); });
+    $('gramsIn').value = ''; gramsTouched = false; selFood = ''; searchQ = ''; $('foodSearch').value = '';
+    render(); focusAdd();
+  });
+
+  function renderDiary() {
+    var has = foods.size > 0;
+    $('noFoods').classList.toggle('hidden', has);
+    $('addForm').classList.toggle('hidden', !has);
+    renderMealChips(); buildSelect(); updatePreview();
+    var list = (dayIndex().get(sel) || []).slice().sort(function (a, b) { return a.created_at.localeCompare(b.created_at); });
+    var sm = $('daySum');
+    if (!list.length) sm.classList.add('hidden');
+    else {
+      var t = sumOf(list);
+      sm.classList.remove('hidden');
+      sm.innerHTML = '<div><div class="eyebrow">Totale ' + esc(dayLabel(sel).toLowerCase()) + '</div><strong>' + kc(t.k) + '<small>kcal</small></strong></div>' +
+        '<div class="sum-macros"><span class="m-carb">C ' + gm(t.c) + ' g</span> · <span class="m-prot">P ' + gm(t.p) + ' g</span> · <span class="m-fat">G ' + gm(t.f) + ' g</span></div>';
+    }
+    var html = '';
+    MEALS.forEach(function (m) {
+      var items = list.filter(function (e) { return e.meal === m[0]; });
+      if (!items.length) return;
+      html += '<div class="meal-head"><span class="meal-name">' + m[1] + '</span><span class="meal-kcal">' + kc(sumOf(items).k) + ' kcal</span></div><div class="tx-list">';
+      items.forEach(function (e) {
+        var n = nutr(e);
+        html += '<div class="tx-row" data-id="' + esc(e.id) + '"><div class="tx-main"><div class="tx-name">' + esc(e.name) + '</div>' +
+          '<div class="tx-meta">' + fG.format(e.grams) + ' g · <span class="m-carb">C ' + gm(n.c) + '</span> · <span class="m-prot">P ' + gm(n.p) + '</span> · <span class="m-fat">G ' + gm(n.f) + '</span></div></div>' +
+          '<div class="tx-side"><div class="tx-amount">' + kc(n.k) + '<small>kcal</small></div><div class="tx-actions"><button class="tiny" data-act="edit" type="button">Modifica</button><button class="tiny del" data-act="del" type="button">Elimina</button></div></div></div>';
+      });
+      html += '</div>';
+    });
+    if (!list.length) html = '<div class="empty"><strong>Nessun alimento registrato</strong>Per ' + esc(longDay(sel)) + ' il diario è vuoto. Aggiungi quello che hai mangiato con il modulo qui sopra.</div>';
+    $('diaryList').innerHTML = html;
+  }
+  $('diaryList').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-act]'); if (!b) return;
+    var id = b.closest('.tx-row').dataset.id, e = entries.get(id); if (!e) return;
+    if (b.dataset.act === 'del') {
+      entries.delete(id); dbDeleteEntry(id); render();
+      toast('Eliminato: ' + e.name, 'Annulla', function () { entries.set(e.id, e); dbInsertEntry(e); render(); });
+    } else openEntry(id);
+  });
+
+  function openEntry(id) {
+    var e = entries.get(id); if (!e) return;
+    var m = e.meal;
+    openModal('<div class="modal-head"><div class="modal-title">Modifica registrazione</div><button class="close-btn" data-close type="button" aria-label="Chiudi">×</button></div>' +
+      '<form class="stack" id="edForm" novalidate>' +
+      '<div class="edit-food"><strong>' + esc(e.name) + '</strong><span>' + kc(e.kcal_100) + ' kcal · C ' + gm(e.carb_100) + ' · P ' + gm(e.prot_100) + ' · G ' + gm(e.fat_100) + ' ogni 100 g</span></div>' +
+      '<div><label class="form-label" for="edG">Quantità (grammi)</label><input class="field amount-field" id="edG" inputmode="decimal" autocomplete="off" value="' + esc(String(e.grams).replace('.', ',')) + '"></div>' +
+      '<div><div class="form-label">Pasto</div><div class="chips" id="edMeal" role="radiogroup"></div></div>' +
+      '<div><label class="form-label" for="edD">Data</label><input class="field" id="edD" type="date" value="' + esc(e.day) + '"></div>' +
+      '<div class="preview" id="edPrev"></div><div class="form-msg" id="edMsg" role="alert"></div>' +
+      '<div class="form-actions"><button class="secondary danger" id="edDel" type="button">Elimina</button><button class="primary" type="submit">Salva</button></div></form>');
+    function paintMeal() { $('edMeal').innerHTML = MEALS.map(function (x) { return '<button type="button" class="chip' + (m === x[0] ? ' sel' : '') + '" role="radio" aria-checked="' + (m === x[0]) + '" data-m="' + x[0] + '">' + x[1] + '</button>'; }).join(''); }
+    function prev() { var g = parseNum($('edG').value); $('edPrev').innerHTML = previewHtml({ kcal: e.kcal_100, carb: e.carb_100, prot: e.prot_100, fat: e.fat_100 }, g); $('edMsg').textContent = ''; }
+    paintMeal(); prev();
+    $('edG').addEventListener('input', prev);
+    $('edMeal').addEventListener('click', function (ev) { var b = ev.target.closest('[data-m]'); if (b) { m = b.dataset.m; paintMeal(); } });
+    $('edDel').addEventListener('click', function () {
+      closeModal(); entries.delete(id); dbDeleteEntry(id); render();
+      toast('Eliminato: ' + e.name, 'Annulla', function () { entries.set(e.id, e); dbInsertEntry(e); render(); });
+    });
+    $('edForm').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var g = parseNum($('edG').value), d = $('edD').value;
+      if (isNaN(g) || g <= 0 || g > 10000) { $('edMsg').textContent = 'Inserisci una quantità valida in grammi (da 0,01 a 10.000).'; return; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { $('edMsg').textContent = 'Scegli una data valida.'; return; }
+      g = Math.round(g * 100) / 100;
+      e.grams = g; e.meal = m; e.day = d;
+      enqueue(async function () { ok(await mine(sb.from(T_LOG).update({ grams: g, meal: m, day: d }).eq('id', id))); });
+      closeModal();
+      if (d !== sel) { toast('Spostato al ' + longDay(d)); }
+      render();
+    });
+  }
+
+  /* ---- Alimenti ---- */
+  var FIELDS = { name: 'fName', kcal: 'fKcal', carb: 'fCarb', prot: 'fProt', fat: 'fFat' };
+  function readFood() {
+    var v = { name: $('fName').value.trim().replace(/\s+/g, ' '), kcal: parseNum($('fKcal').value), carb: parseNum($('fCarb').value), prot: parseNum($('fProt').value), fat: parseNum($('fFat').value) };
+    return v;
+  }
+  function updateHint() {
+    var v = readFood(), h = $('kcalHint');
+    if (isNaN(v.carb) || isNaN(v.prot) || isNaN(v.fat)) { h.classList.add('hidden'); return; }
+    var est = Math.round((4 * v.carb + 4 * v.prot + 9 * v.fat) * 10) / 10;
+    var far = !isNaN(v.kcal) && est >= 20 && Math.abs(v.kcal - est) / est > 0.2;
+    h.classList.remove('hidden'); h.classList.toggle('warn', far);
+    h.innerHTML = '<span>' + (far ? 'Attenzione: dai macronutrienti risultano circa ' : 'Dai macronutrienti risultano circa ') + '<b>' + f0.format(est) + ' kcal</b>' + (far ? '. Controlla i valori.' : '.') + '</span>' +
+      ((isNaN(v.kcal) || far) ? '<button type="button" id="useEst">Usa ' + f0.format(est) + ' kcal</button>' : '');
+    var b = $('useEst'); if (b) b.onclick = function () { $('fKcal').value = String(Math.round(est)); updateHint(); };
+  }
+  ['fCarb', 'fProt', 'fFat', 'fKcal'].forEach(function (id) { $(id).addEventListener('input', function () { this.classList.remove('invalid'); $('foodMsg').textContent = ''; updateHint(); }); });
+  $('fName').addEventListener('input', function () { this.classList.remove('invalid'); $('foodMsg').textContent = ''; });
+
+  function resetFoodForm() {
+    editingFood = null;
+    Object.keys(FIELDS).forEach(function (k) { $(FIELDS[k]).value = ''; $(FIELDS[k]).classList.remove('invalid'); });
+    $('foodFormTitle').textContent = 'Nuovo alimento'; $('foodSave').textContent = 'Salva alimento';
+    $('foodCancel').classList.add('hidden'); $('propBox').classList.add('hidden'); $('foodMsg').textContent = ''; updateHint();
+  }
+  function fail(msg, field) { $('foodMsg').textContent = msg; if (field) { $(FIELDS[field]).classList.add('invalid'); $(FIELDS[field]).focus(); } return false; }
+  function validateFood(v) {
+    if (!v.name) return fail('Scrivi il nome dell\'alimento.', 'name');
+    if (isNaN(v.kcal)) return fail('Inserisci le calorie per 100 g (anche 0).', 'kcal');
+    if (v.kcal > 1000) return fail('Le calorie per 100 g non possono superare 1000.', 'kcal');
+    var names = { carb: 'i carboidrati', prot: 'le proteine', fat: 'i grassi' };
+    for (var k in names) {
+      if (isNaN(v[k])) return fail('Inserisci ' + names[k] + ' per 100 g (anche 0).', k);
+      if (v[k] > 100) return fail('Per 100 g di alimento ' + names[k] + ' non possono superare 100 g.', k);
+    }
+    if (v.carb + v.prot + v.fat > 100.5) return fail('Carboidrati, proteine e grassi insieme superano 100 g: controlla i valori.', 'carb');
+    var dup = Array.from(foods.values()).some(function (f) { return f.id !== editingFood && f.name.toLowerCase() === v.name.toLowerCase(); });
+    if (dup) return fail('Esiste già un alimento con questo nome. Modificalo dall\'elenco oppure cambia il nome.', 'name');
+    return true;
+  }
+  function round2(n) { return Math.round(n * 100) / 100; }
+  $('foodForm').addEventListener('submit', async function (ev) {
+    ev.preventDefault();
+    $('foodMsg').textContent = ''; Object.keys(FIELDS).forEach(function (k) { $(FIELDS[k]).classList.remove('invalid'); });
+    var v = readFood(); if (!validateFood(v)) return;
+    var nv = { name: v.name, kcal: round2(v.kcal), carb: round2(v.carb), prot: round2(v.prot), fat: round2(v.fat) };
+    if (!editingFood) {
+      var f = { id: 'f' + rid(), name: nv.name, kcal: nv.kcal, carb: nv.carb, prot: nv.prot, fat: nv.fat };
+      foods.set(f.id, f); dbInsertFood(f); resetFoodForm(); render();
+      toast('Salvato: ' + f.name, 'Usa nel diario', function () { selFood = f.id; gramsTouched = false; onFoodChanged(); go('diario'); setTimeout(function () { $('gramsIn').focus(); }, 150); });
+      $('fName').focus(); return;
+    }
+    var old = foods.get(editingFood); if (!old) { resetFoodForm(); return; }
+    var changed = old.name !== nv.name || old.kcal !== nv.kcal || old.carb !== nv.carb || old.prot !== nv.prot || old.fat !== nv.fat;
+    if (!changed) { resetFoodForm(); render(); return; }
+    var count = 0;
+    try { var r = await sb.from(T_LOG).select('id', { count: 'exact', head: true }).eq('food_id', old.id); if (!r.error) count = r.count || 0; } catch (e) { /* si salva senza propagare */ }
+    if (!count) { applyFoodEdit(old.id, nv, false); return; }
+    var box = $('propBox');
+    box.classList.remove('hidden');
+    box.innerHTML = '<div><strong>Questo alimento è già in ' + count + (count === 1 ? ' registrazione' : ' registrazioni') + ' del diario.</strong><br>Vuoi correggere anche quelle passate o cambiare solo da ora in poi?</div>' +
+      '<div class="form-actions"><button type="button" class="secondary" id="propNew">Solo da ora</button><button type="button" class="primary" id="propAll">Aggiorna anche le passate</button></div>';
+    $('propNew').onclick = function () { applyFoodEdit(old.id, nv, false); };
+    $('propAll').onclick = function () { applyFoodEdit(old.id, nv, true); };
+    box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
+  function applyFoodEdit(id, nv, propagate) {
+    var f = foods.get(id); if (!f) return;
+    f.name = nv.name; f.kcal = nv.kcal; f.carb = nv.carb; f.prot = nv.prot; f.fat = nv.fat;
+    enqueue(async function () { ok(await mine(sb.from(T_FOOD).update({ name: nv.name, kcal: nv.kcal, carb: nv.carb, prot: nv.prot, fat: nv.fat }).eq('id', id))); });
+    if (propagate) {
+      entries.forEach(function (e) { if (e.food_id === id) { e.name = nv.name; e.kcal_100 = nv.kcal; e.carb_100 = nv.carb; e.prot_100 = nv.prot; e.fat_100 = nv.fat; } });
+      enqueue(async function () { ok(await mine(sb.from(T_LOG).update({ name: nv.name, kcal_100: nv.kcal, carb_100: nv.carb, prot_100: nv.prot, fat_100: nv.fat }).eq('food_id', id))); });
+    }
+    resetFoodForm(); render();
+    toast(propagate ? 'Alimento e registrazioni aggiornati' : 'Alimento aggiornato');
+  }
+  $('foodCancel').addEventListener('click', function () { resetFoodForm(); });
+  $('foodFilter').addEventListener('input', function () { foodFilterQ = this.value; renderFoodList(); });
+
+  function renderFoods() { renderFoodList(); updateHint(); }
+  function renderFoodList() {
+    var q = foodFilterQ.trim().toLowerCase();
+    var list = Array.from(foods.values()).sort(byName).filter(function (f) { return !q || f.name.toLowerCase().indexOf(q) >= 0; });
+    var html = '';
+    if (!foods.size) html = '<div class="empty"><strong>Nessun alimento salvato</strong>Compila il modulo qui sopra: ti basta il nome e i valori per 100 g che trovi sull\'etichetta.</div>';
+    else if (!list.length) html = '<div class="empty">Nessun alimento corrisponde alla ricerca.</div>';
+    list.forEach(function (f) {
+      html += '<div class="tx-row" data-id="' + esc(f.id) + '"><div class="tx-main"><div class="tx-name">' + esc(f.name) + '</div>' +
+        '<div class="tx-meta">' + kc(f.kcal) + ' kcal · <span class="m-carb">C ' + gm(f.carb) + '</span> · <span class="m-prot">P ' + gm(f.prot) + '</span> · <span class="m-fat">G ' + gm(f.fat) + '</span> · per 100 g</div></div>' +
+        '<div class="tx-side"><div class="tx-actions"><button class="tiny go" data-act="use" type="button">Usa</button><button class="tiny" data-act="edit" type="button">Modifica</button><button class="tiny del" data-act="del" type="button">Elimina</button></div></div></div>';
+    });
+    $('foodList').innerHTML = html;
+  }
+  $('foodList').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-act]'); if (!b) return;
+    var id = b.closest('.tx-row').dataset.id, f = foods.get(id); if (!f) return;
+    if (b.dataset.act === 'use') { selFood = id; searchQ = ''; $('foodSearch').value = ''; gramsTouched = false; onFoodChanged(); go('diario'); setTimeout(function () { $('gramsIn').focus(); }, 150); }
+    else if (b.dataset.act === 'edit') {
+      editingFood = id;
+      $('fName').value = f.name; $('fKcal').value = String(f.kcal).replace('.', ','); $('fCarb').value = String(f.carb).replace('.', ','); $('fProt').value = String(f.prot).replace('.', ','); $('fFat').value = String(f.fat).replace('.', ',');
+      $('foodFormTitle').textContent = 'Modifica alimento'; $('foodSave').textContent = 'Salva modifiche'; $('foodCancel').classList.remove('hidden'); $('propBox').classList.add('hidden'); $('foodMsg').textContent = '';
+      updateHint(); window.scrollTo({ top: 0, behavior: 'smooth' }); $('fName').focus();
+    } else if (b.dataset.act === 'del') {
+      foods.delete(id); if (selFood === id) selFood = ''; if (editingFood === id) resetFoodForm();
+      enqueue(async function () { ok(await mine(sb.from(T_FOOD).delete().eq('id', id))); });
+      render();
+      toast('Eliminato: ' + f.name + ' (il diario resta com\'è)', 'Annulla', function () { foods.set(f.id, f); dbInsertFood(f); render(); });
+    }
+  });
+
+  /* ---- Account ---- */
+  $('btnAccount').addEventListener('click', function () {
+    openModal('<div class="modal-head"><div class="modal-title">Account</div><button class="close-btn" data-close type="button" aria-label="Chiudi">×</button></div>' +
+      '<div class="account-email">' + esc(user && user.email ? user.email : '') + '</div>' +
+      '<div class="form-actions"><a class="secondary" href="./" style="display:grid;place-items:center;text-decoration:none">Tutte le app</a><button class="secondary danger" id="outBtn" type="button">Esci</button></div>');
+    $('outBtn').addEventListener('click', signOut);
+  });
+  async function signOut() { try { await sb.auth.signOut(); } catch (e) { /* si esce comunque */ } location.replace('./'); }
+
+  /* ================= Avvio ================= */
+  function fatal(html) { $('boot').classList.add('hidden'); $('app').classList.remove('hidden'); $('fatal').innerHTML = '<div class="fatal">' + html + '</div>'; }
+  async function init() {
+    if (!cfg.url || !cfg.anonKey || !window.supabase || !window.supabase.createClient) {
+      $('boot').textContent = 'Non riesco a collegarmi a Supabase. Controlla config.js e la connessione.'; return;
+    }
+    sb = window.supabase.createClient(cfg.url, cfg.anonKey);
+    sb.auth.onAuthStateChange(function (ev) { if (ev === 'SIGNED_OUT') setTimeout(function () { location.replace('./'); }, 0); });
+    try {
+      var r = await sb.auth.getSession();
+      if (!r.data || !r.data.session) { location.replace('./'); return; }
+      user = r.data.session.user;
+      var rows = await fetchFoods();
+      rows.forEach(function (x) { var f = normFood(x); foods.set(f.id, f); });
+      loadedFoods = true;
+    } catch (e) {
+      console.error(e);
+      fatal(isMissing(e) ? '<strong>Le tabelle non esistono ancora.</strong><br>Apri Supabase → SQL Editor, esegui il file <code>supabase-cibo.sql</code> e ricarica questa pagina.' : 'Non riesco a leggere i dati: ' + esc((e && e.message) || 'errore sconosciuto') + '.');
+      return;
+    }
+    $('boot').classList.add('hidden'); $('app').classList.remove('hidden');
+    setTab(location.hash.replace('#', ''));
+    await ensureRange();
+    var f = 'user_id=eq.' + user.id;
+    sb.channel('cibo-sync')
+      .on('postgres_changes', { event: '*', schema: 'public', table: T_FOOD, filter: f }, onRemote)
+      .on('postgres_changes', { event: '*', schema: 'public', table: T_LOG, filter: f }, onRemote)
+      .subscribe();
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden || queued) return;
+      scheduleRefetch(200);
+    });
+  }
+  resetFoodForm();
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) window.addEventListener('load', function () { navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(function () {}); });
+  init();
+})();
+</script>
+</body>
+</html>

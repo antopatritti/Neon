@@ -1,6 +1,6 @@
 # NEON
 
-Due app personali in italiano, in un unico sito statico: **Spese personali** e **Registro lezioni**.
+Tre app personali in italiano, in un unico sito statico: **Spese personali**, **Registro lezioni** e **Alimentazione**.
 Un solo account, sincronizzazione tra dispositivi, installabile come app sul telefono.
 
 Gira su **GitHub Pages** (frontend) e **Supabase** (account e database). Nessun server da gestire, nessuna fase di build.
@@ -19,6 +19,12 @@ Pagina iniziale con accesso (login, registrazione, password dimenticata, reinvio
 - **Categorie** personalizzabili (emoji e nome), navigazione mese per mese.
 - **Backup:** esportazione JSON e CSV, importazione di CSV o backup JSON, migrazione dei dati locali al primo accesso.
 
+### Alimentazione (`cibo.html`)
+- **Oggi:** le calorie del giorno scelto in grande, sotto carboidrati, proteine e grassi in grammi. Il grafico neon mostra l'andamento delle calorie giorno per giorno (7, 14, 30 o 90 giorni): tocca un punto per aprire quel giorno. I giorni senza registrazioni non vengono collegati dalla linea, così un giorno saltato non sembra un giorno a 0 kcal.
+- **Alimenti:** inserimento manuale con nome e valori per 100 g (calorie, carboidrati, proteine, grassi). L'app controlla che i valori abbiano senso (per esempio che i macro non superino 100 g) e suggerisce le calorie calcolate dai macro. Gli alimenti si modificano, si cercano e si eliminano.
+- **Diario:** scegli data, pasto, alimento dal menu a tendina (con ricerca e gli usati di recente in cima) e quantità in grammi. Calorie e macro si calcolano subito. Puoi aggiungere quanti alimenti vuoi alla stessa giornata, modificarli o eliminarli, con la possibilità di annullare.
+- **Calcolo preciso:** nessun totale viene digitato o salvato. Ogni totale è la somma di `grammi × valori per 100 g ÷ 100` delle registrazioni, calcolata ogni volta. Le registrazioni conservano i valori dell'alimento del momento: se in futuro correggi un alimento, il programma ti chiede se aggiornare anche i giorni passati.
+
 ### Registro lezioni (`lezioni.html`)
 - **Materie** come blocchi nella home, con percentuale di completamento e anteprima a cubetti.
 - **Lezioni** a cubetti dentro ogni materia: si aggiungono in blocco (partono tutte come *mancanti*, nome `Lez 1`, `Lez 2`, ...) e si rinominano dalla matita.
@@ -35,9 +41,11 @@ Pagina iniziale con accesso (login, registrazione, password dimenticata, reinvio
 | `index.html` | Hub: accesso e scelta dell'app |
 | `spese.html` | App spese personali |
 | `lezioni.html` | App registro lezioni |
+| `cibo.html` | App alimentazione: dashboard, diario e alimenti |
 | `config.js` | URL e chiave pubblica del progetto Supabase |
 | `supabase-schema.sql` | Tabelle delle spese (con RLS) |
 | `supabase-lezioni.sql` | Tabelle del registro lezioni (con RLS) |
+| `supabase-cibo.sql` | Tabelle di alimenti e diario alimentare (con RLS) |
 | `supabase-lezioni-esami.sql` | Colonna delle date esame, per chi ha già creato le tabelle del registro |
 | `sw.js` | Service worker: cache dell'interfaccia |
 | `manifest.webmanifest`, `icon*.png`, `icon.svg` | Installazione come app e icone |
@@ -64,6 +72,8 @@ Tutti i file stanno nella radice, senza sottocartelle.
 | `settings` | Budget mensile |
 | `lezioni_materie` | Materie, con le date degli esami in una colonna `exams` (JSON) |
 | `lezioni_lezioni` | Lezioni: nome, stato (0 mancante, 1 incompleta, 2 completa), posizione |
+| `cibo_alimenti` | Alimenti: nome e valori per 100 g (kcal, carboidrati, proteine, grassi) |
+| `cibo_registro` | Diario: giorno, pasto, grammi e valori per 100 g dell'alimento al momento dell'inserimento |
 
 ---
 
@@ -76,8 +86,9 @@ Crea un progetto su https://supabase.com/dashboard.
 In **SQL Editor → New query** esegui, uno alla volta:
 1. `supabase-schema.sql` per le spese.
 2. `supabase-lezioni.sql` per il registro lezioni.
+3. `supabase-cibo.sql` per l'alimentazione.
 
-Si possono rieseguire senza danni. Supabase può avvisare che lo script contiene operazioni `drop`: riguardano solo le regole di sicurezza delle tabelle del progetto, non cancellano dati, quindi puoi confermare.
+Si possono rieseguire senza danni. `supabase-schema.sql` e `supabase-lezioni.sql` contengono `drop policy`: Supabase può avvisare che sono operazioni distruttive, ma riguardano solo le regole di sicurezza delle tabelle del progetto e non cancellano dati, quindi puoi confermare. `supabase-cibo.sql` non contiene comandi `drop`.
 
 Se avevi già creato le tabelle del registro prima dell'aggiunta degli esami, esegui anche `supabase-lezioni-esami.sql`. Aggiunge solo una colonna.
 
@@ -102,7 +113,7 @@ Carica tutti i file nella radice del repository. In **Settings → Pages** scegl
 ## Aggiornare il sito
 
 1. Modifica o sostituisci i file nel repository.
-2. **Incrementa la versione in `sw.js`** (`neon-spese-cache-vN`, oggi `v6`). Senza questo passaggio i dispositivi possono continuare a mostrare la versione vecchia dalla cache.
+2. **Incrementa la versione in `sw.js`** (`neon-spese-cache-vN`, oggi `v7`). Senza questo passaggio i dispositivi possono continuare a mostrare la versione vecchia dalla cache.
 3. Aspetta che GitHub Pages si aggiorni.
 
 Se su iPhone vedi ancora la versione vecchia: chiudi l'app dal selettore delle app. Se non basta, Impostazioni → Safari → Avanzate → Dati dei siti web, elimina il sito e riaggiungilo alla Home.
@@ -131,6 +142,7 @@ Se il dispositivo contiene spese della vecchia versione locale, dopo il login NE
 | L'email di conferma o di recupero non arriva | Server email di prova di Supabase: configura un SMTP personalizzato o disattiva *Confirm email* |
 | Il link nell'email apre `localhost` o una pagina d'errore | *Site URL* e *Redirect URLs* non corretti (passaggio 4) |
 | Il registro dice che le tabelle non esistono | Esegui `supabase-lezioni.sql` |
+| L'alimentazione dice che le tabelle non esistono | Esegui `supabase-cibo.sql` |
 | Gli esami non si salvano e compare un avviso | Esegui `supabase-lezioni-esami.sql` |
 | Dopo un aggiornamento vedo la pagina vecchia | Incrementa la versione in `sw.js`, poi svuota la cache come indicato sopra |
 | Un account è bloccato | Authentication → Users → *Add user → Create new user* con **Auto Confirm User** spuntato, oppure elimina l'utente e ricrealo |
@@ -152,6 +164,7 @@ Se il dispositivo contiene spese della vecchia versione locale, dopo il login NE
 
 ## Idee future
 
+- Alimentazione: obiettivo giornaliero di calorie e macro, preferiti, copia di un pasto da un altro giorno, calcolo degli alimenti da ricetta, scansione del codice a barre.
 - Registro lezioni: voto e crediti per ogni esame con media ponderata, materie archiviate quando superate, ripasso per lezione, vista calendario degli esami.
 - Esame più vicino mostrato anche nella tessera dell'hub.
 - Coda delle modifiche offline.

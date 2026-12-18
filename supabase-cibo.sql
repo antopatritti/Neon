@@ -66,3 +66,36 @@ do $$ begin
 exception when duplicate_object then null;
 when undefined_object then null;
 end $$;
+
+-- Obiettivo giornaliero: una riga per utente, con i dati del profilo e i target calcolati.
+-- Si ricalcola solo quando l'utente modifica profilo o obiettivo, non a ogni apertura.
+create table if not exists public.cibo_obiettivi (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  sex text not null check (sex in ('m', 'f')),
+  age integer not null check (age between 14 and 110),
+  weight_kg numeric(5,1) not null check (weight_kg between 30 and 300),
+  height_cm numeric(5,1) not null check (height_cm between 100 and 250),
+  activity text not null check (activity in ('sedentary', 'light', 'moderate', 'intense', 'very_intense')),
+  goal text not null check (goal in ('lose', 'maintain', 'gain')),
+  kcal integer not null check (kcal between 500 and 10000),
+  prot numeric(6,1) not null check (prot >= 0 and prot <= 1000),
+  carb numeric(6,1) not null check (carb >= 0 and carb <= 1000),
+  fat numeric(6,1) not null check (fat >= 0 and fat <= 1000),
+  manual boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.cibo_obiettivi enable row level security;
+
+do $$ begin
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'cibo_obiettivi' and policyname = 'Users manage own goals') then
+    create policy "Users manage own goals" on public.cibo_obiettivi
+      for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  end if;
+end $$;
+
+do $$ begin
+  alter publication supabase_realtime add table public.cibo_obiettivi;
+exception when duplicate_object then null;
+when undefined_object then null;
+end $$;

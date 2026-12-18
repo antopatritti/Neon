@@ -78,10 +78,40 @@
     .macro-label { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--muted); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
     .macro-label i { width: 7px; height: 7px; border-radius: 50%; flex: none; background: currentColor; box-shadow: 0 0 9px currentColor; }
     .macro-val { margin-top: 7px; font-size: 22px; font-weight: 800; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
-    .macro-val small { font-size: 12px; color: var(--muted); font-weight: 700; margin-left: 2px; letter-spacing: 0; }
+    .macro-val { white-space: nowrap; }
+    .macro-val small { font-size: 11px; color: var(--muted); font-weight: 700; margin-left: 2px; letter-spacing: 0; }
     .m-carb { color: var(--c-carb); } .m-prot { color: var(--c-prot); } .m-fat { color: var(--c-fat); }
     .m-carb .macro-label, .m-prot .macro-label, .m-fat .macro-label { color: inherit; }
     .macro-label b { color: var(--muted); font-weight: 700; }
+    .goal-btn { position: absolute; z-index: 2; top: 12px; right: 12px; min-height: 34px; padding: 0 12px 0 10px; display: inline-flex; align-items: center; gap: 6px; border-radius: 11px; border: 1px solid rgba(80,243,223,.28); background: rgba(8,13,22,.5); color: var(--cyan); font-size: 11px; font-weight: 750; }
+    .goal-btn svg { width: 14px; height: 14px; }
+    .goal-line { position: relative; margin: 6px 0 2px; }
+    .gbar { height: 10px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; }
+    .gbar i { display: block; height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #50f3df, #65a7ff); box-shadow: 0 0 14px rgba(80,243,223,.45); transition: width .6s cubic-bezier(.2,.8,.2,1); }
+    .gbar.over i { background: linear-gradient(90deg, #ffd166, #ff70c8); box-shadow: 0 0 14px rgba(255,112,200,.4); }
+    .gtext { display: flex; justify-content: space-between; gap: 8px; margin-top: 7px; font-size: 12px; color: #b6c4d6; font-variant-numeric: tabular-nums; }
+    .gtext b { color: var(--text); }
+    .gtext .over { color: var(--amber); font-weight: 700; }
+    .mbar { height: 4px; border-radius: 99px; margin-top: 9px; background: rgba(255,255,255,.08); overflow: hidden; }
+    .mbar i { display: block; height: 100%; width: 0; border-radius: 99px; background: currentColor; box-shadow: 0 0 8px currentColor; transition: width .6s cubic-bezier(.2,.8,.2,1); }
+    .goal-cta { position: relative; width: 100%; margin-top: 12px; min-height: 48px; padding: 8px 14px; border-radius: 15px; border: 1px dashed rgba(80,243,223,.4); background: rgba(80,243,223,.06); color: #d6fffa; font-size: 12px; font-weight: 700; line-height: 1.4; }
+    .goal-cta small { display: block; color: var(--muted); font-weight: 600; font-size: 10px; margin-top: 2px; }
+    .review { display: flex; align-items: center; gap: 12px; padding: 13px 14px; margin-bottom: 12px; border-radius: 18px; border: 1px solid rgba(255,209,102,.3); background: rgba(255,209,102,.06); font-size: 12px; line-height: 1.5; color: #eadfc2; }
+    .review .secondary { flex: none; min-height: 40px; }
+    .calc { display: grid; gap: 8px; padding: 13px; border-radius: 15px; background: rgba(80,243,223,.05); border: 1px solid rgba(80,243,223,.18); font-variant-numeric: tabular-nums; }
+    .calc-row { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); }
+    .calc-row b { color: #dce8f7; }
+    .calc-main { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+    .calc-main strong { font-size: 30px; letter-spacing: -.05em; color: var(--cyan); }
+    .calc-main strong small { font-size: 12px; color: var(--muted); letter-spacing: 0; margin-left: 4px; }
+    .calc-main span { font-size: 11px; color: var(--muted); }
+    .calc-macros { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .calc-macros div { text-align: center; padding: 8px 4px; border-radius: 12px; background: rgba(8,13,22,.55); border: 1px solid var(--line); font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+    .calc-macros b { display: block; font-size: 17px; letter-spacing: -.03em; margin-top: 3px; text-transform: none; }
+    .warn-note { font-size: 11px; line-height: 1.5; color: #ffcf8a; }
+    .fine { font-size: 10px; line-height: 1.55; color: #7e91a9; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+    @media (max-width: 340px) { .grid3 { grid-template-columns: 1fr 1fr; } }
     .chart-card { padding: 16px 14px 14px; margin-bottom: 12px; }
     .chart-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
     .card-title { font-size: 14px; font-weight: 800; }
@@ -182,7 +212,7 @@
     .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
     .toast button { background: rgba(80,243,223,.14); border: 0; color: var(--cyan); font-weight: 800; font-size: 11px; border-radius: 9px; min-height: 32px; padding: 0 11px; white-space: nowrap; }
     .account-email { color: var(--muted); font-size: 12px; margin-bottom: 14px; overflow-wrap: anywhere; }
-    @media (max-width: 420px) { .app { padding-left: max(13px, env(safe-area-inset-left)); padding-right: max(13px, env(safe-area-inset-right)); } .macro-val { font-size: 19px; } }
+    @media (max-width: 420px) { .app { padding-left: max(13px, env(safe-area-inset-left)); padding-right: max(13px, env(safe-area-inset-right)); } .macro-val { font-size: 18px; } .macro-val small { font-size: 10px; } }
     @media (max-width: 340px) { .grid2 { grid-template-columns: 1fr; } }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
   </style>
@@ -213,15 +243,19 @@
 
     <!-- DASHBOARD -->
     <section class="tab-panel active" id="tab-oggi">
+      <div class="review hidden" id="reviewBox"><span id="reviewText"></span><button class="secondary" id="reviewBtn" type="button">Rivedi</button></div>
       <div class="panel hero">
+        <button class="goal-btn" id="goalBtn" type="button" aria-label="Imposta o modifica l'obiettivo giornaliero"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></svg><span id="goalBtnText">Obiettivo</span></button>
         <div class="eyebrow">Calorie assunte</div>
-        <div class="kcal-big"><span id="kcalBig">0</span><small>KCAL</small></div>
+        <div class="kcal-big"><span id="kcalBig">0</span><small id="kcalUnit">KCAL</small></div>
+        <div class="goal-line hidden" id="goalLine"><div class="gbar" id="gBar"><i id="gFill"></i></div><div class="gtext"><span id="gLeft"></span><span id="gPct"></span></div></div>
         <div class="hero-sub" id="heroSub"></div>
         <div class="macros">
-          <div class="macro m-carb"><div class="macro-label"><i></i>Carboidrati</div><div class="macro-val"><span id="mCarb">0</span><small>g</small></div></div>
-          <div class="macro m-prot"><div class="macro-label"><i></i>Proteine</div><div class="macro-val"><span id="mProt">0</span><small>g</small></div></div>
-          <div class="macro m-fat"><div class="macro-label"><i></i>Grassi</div><div class="macro-val"><span id="mFat">0</span><small>g</small></div></div>
+          <div class="macro m-carb"><div class="macro-label"><i></i>Carboidrati</div><div class="macro-val"><span id="mCarb">0</span><small id="uCarb">g</small></div><div class="mbar hidden"><i id="bCarb"></i></div></div>
+          <div class="macro m-prot"><div class="macro-label"><i></i>Proteine</div><div class="macro-val"><span id="mProt">0</span><small id="uProt">g</small></div><div class="mbar hidden"><i id="bProt"></i></div></div>
+          <div class="macro m-fat"><div class="macro-label"><i></i>Grassi</div><div class="macro-val"><span id="mFat">0</span><small id="uFat">g</small></div><div class="mbar hidden"><i id="bFat"></i></div></div>
         </div>
+        <button class="goal-cta hidden" id="goalCta" type="button">Imposta il tuo obiettivo giornaliero<small>Calcolo automatico da peso, altezza, età e attività</small></button>
       </div>
       <div class="panel chart-card">
         <div class="chart-head">
@@ -298,7 +332,7 @@
 
   /* ================= Configurazione e utilità ================= */
   var cfg = window.NEON_SUPABASE_CONFIG || {};
-  var T_FOOD = 'cibo_alimenti', T_LOG = 'cibo_registro';
+  var T_FOOD = 'cibo_alimenti', T_LOG = 'cibo_registro', T_GOAL = 'cibo_obiettivi';
   var MEALS = [['colazione', 'Colazione'], ['pranzo', 'Pranzo'], ['spuntino', 'Spuntino'], ['cena', 'Cena']];
   var QUICK = [50, 100, 150, 200, 250];
   var sb = null, user = null;
@@ -354,6 +388,7 @@
   var entries = new Map();    // id -> registrazione
   var lo = null, hi = null;   // giorni già caricati (intervallo continuo)
   var loadedFoods = false;
+  var goal = null, goalsOk = true;   // obiettivo giornaliero (una riga per utente)
   var tab = 'oggi', sel = today(), viewEnd = today();
   var rangeDays = [7, 14, 30, 90].indexOf(lsGet('cibo-range', 14)) >= 0 ? lsGet('cibo-range', 14) : 14;
   var meal = mealAuto(), selFood = '', searchQ = '', gramsTouched = false;
@@ -432,10 +467,43 @@
       if (queued) { needsRefetch = true; return; }
       foods = new Map(); fr.forEach(function (r) { var f = normFood(r); foods.set(f.id, f); });
       entries = new Map(); er.forEach(function (r) { var e = normEntry(r); entries.set(e.id, e); });
+      if (goalsOk) { try { goal = await fetchGoal(); } catch (e2) { /* si tiene l'obiettivo attuale */ } }
       render();
     } catch (e) { console.error(e); }
   }
   function onRemote() { if (queued) { needsRefetch = true; return; } scheduleRefetch(500); }
+
+  /* ---- Obiettivo giornaliero ---- */
+  var ACT = {
+    sedentary: { m: 1.2, label: 'Sedentario (poco o nessun allenamento)' },
+    light: { m: 1.375, label: 'Leggero (1–3 allenamenti a settimana)' },
+    moderate: { m: 1.55, label: 'Moderato (3–5 allenamenti a settimana)' },
+    intense: { m: 1.725, label: 'Intenso (6–7 allenamenti a settimana)' },
+    very_intense: { m: 1.9, label: 'Molto intenso (lavoro fisico o doppi allenamenti)' }
+  };
+  var GOALS = { lose: { d: -300, label: 'Dimagrire' }, maintain: { d: 0, label: 'Mantenere' }, gain: { d: 250, label: 'Aumentare' } };
+  // Mifflin-St Jeor -> fabbisogno -> obiettivo -> macro (proteine 1,8 g/kg, grassi 0,9 g/kg, carboidrati = resto)
+  function calcGoal(p) {
+    var bmr = 10 * p.weight + 6.25 * p.height - 5 * p.age + (p.sex === 'm' ? 5 : -161);
+    var tdee = bmr * ACT[p.activity].m, kcal = tdee + GOALS[p.goal].d;
+    var prot = p.weight * 1.8, fat = p.weight * 0.9, carbRaw = (kcal - prot * 4 - fat * 9) / 4;
+    return { bmr: bmr, tdee: tdee, kcal: Math.round(kcal), prot: Math.round(prot), fat: Math.round(fat), carb: Math.max(0, Math.round(carbRaw)), carbNeg: carbRaw < 0 };
+  }
+  function normGoal(r) {
+    return { sex: r.sex === 'f' ? 'f' : 'm', age: +r.age || 0, weight: +r.weight_kg || 0, height: +r.height_cm || 0,
+      activity: ACT[r.activity] ? r.activity : 'moderate', goal: GOALS[r.goal] ? r.goal : 'maintain',
+      kcal: +r.kcal || 0, prot: +r.prot || 0, carb: +r.carb || 0, fat: +r.fat || 0, manual: !!r.manual, updated: r.updated_at || '' };
+  }
+  async function fetchGoal() {
+    var r = ok(await mine(sb.from(T_GOAL).select('sex,age,weight_kg,height_cm,activity,goal,kcal,prot,carb,fat,manual,updated_at').limit(1)));
+    return r.data && r.data[0] ? normGoal(r.data[0]) : null;
+  }
+  function saveGoal(g) {
+    g.updated = new Date().toISOString(); goal = g;
+    var row = { user_id: user.id, sex: g.sex, age: g.age, weight_kg: g.weight, height_cm: g.height, activity: g.activity, goal: g.goal,
+      kcal: g.kcal, prot: g.prot, carb: g.carb, fat: g.fat, manual: g.manual, updated_at: g.updated };
+    enqueue(async function () { ok(await sb.from(T_GOAL).upsert(row, { onConflict: 'user_id' })); });
+  }
 
   function entryRow(e) {
     return { user_id: user.id, id: e.id, day: e.day, meal: e.meal, food_id: e.food_id, name: e.name, grams: e.grams,
@@ -514,13 +582,36 @@
 
   /* ---- Dashboard ---- */
   function renderToday() {
-    var list = dayIndex().get(sel) || [], t = sumOf(list);
+    var list = dayIndex().get(sel) || [], t = sumOf(list), G = goal;
     $('kcalBig').textContent = kc(t.k);
-    $('mCarb').textContent = gm(t.c); $('mProt').textContent = gm(t.p); $('mFat').textContent = gm(t.f);
+    $('kcalUnit').textContent = G ? '/ ' + f0.format(G.kcal) + ' KCAL' : 'KCAL';
+    $('goalLine').classList.toggle('hidden', !G);
+    $('goalCta').classList.toggle('hidden', !!G);
+    $('goalBtnText').textContent = G ? 'Obiettivo' : 'Imposta';
+    if (G && G.kcal > 0) {
+      var ratio = t.k / G.kcal;
+      $('gFill').style.width = Math.min(100, ratio * 100).toFixed(1) + '%';
+      $('gBar').classList.toggle('over', ratio > 1);
+      $('gLeft').innerHTML = ratio <= 1 ? 'Ti restano <b>' + kc(G.kcal - t.k) + ' kcal</b>' : '<span class="over">Superato di ' + kc(t.k - G.kcal) + ' kcal</span>';
+      $('gPct').textContent = Math.round(ratio * 100) + '%';
+    }
+    [['Carb', t.c, G && G.carb], ['Prot', t.p, G && G.prot], ['Fat', t.f, G && G.fat]].forEach(function (m) {
+      $('m' + m[0]).textContent = gm(m[1]);
+      $('u' + m[0]).textContent = m[2] ? '/ ' + f0.format(m[2]) + ' g' : 'g';
+      var bar = $('b' + m[0]); bar.parentNode.classList.toggle('hidden', !m[2]);
+      if (m[2]) bar.style.width = Math.min(100, m[1] / m[2] * 100).toFixed(1) + '%';
+    });
     $('heroSub').textContent = list.length ? list.length + (list.length === 1 ? ' alimento registrato' : ' alimenti registrati') + ' · ' + longDay(sel) : 'Nessun alimento registrato · ' + longDay(sel);
+    // promemoria di revisione ogni 3 settimane
+    var age = G && G.updated ? Math.floor((Date.now() - Date.parse(G.updated)) / 864e5) : 0;
+    $('reviewBox').classList.toggle('hidden', !(G && age >= 21));
+    if (G && age >= 21) $('reviewText').textContent = 'Sono passate ' + Math.floor(age / 7) + ' settimane dall\'ultimo aggiornamento del tuo obiettivo. Se il peso è cambiato, aggiornalo e rivedi i target.';
     document.querySelectorAll('#rangeSeg button').forEach(function (b) { b.classList.toggle('on', +b.dataset.r === rangeDays); });
     drawChart();
   }
+  $('goalBtn').addEventListener('click', function () { openGoal(); });
+  $('goalCta').addEventListener('click', function () { openGoal(); });
+  $('reviewBtn').addEventListener('click', function () { openGoal(); });
   $('rangeSeg').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
     rangeDays = +b.dataset.r; lsSet('cibo-range', rangeDays);
@@ -564,7 +655,7 @@
     var tots = days.map(function (d) { var a = idx.get(d); return a && a.length ? sumOf(a) : null; });
     var vals = tots.map(function (t) { return t ? t.k : null; });
     var mx = 0; vals.forEach(function (v) { if (v !== null && v > mx) mx = v; });
-    var top = niceTop(mx), iw = W - pl - pr, ih = H - pt - pb;
+    var top = niceTop(Math.max(mx, goal ? goal.kcal : 0)), iw = W - pl - pr, ih = H - pt - pb;
     function X(k) { return pl + (N === 1 ? iw / 2 : k * iw / (N - 1)); }
     function Y(v) { return pt + ih * (1 - v / top); }
     geom = { days: days, tots: tots, W: W, pl: pl, iw: iw, N: N, X: X, Y: Y };
@@ -581,6 +672,11 @@
     for (i = 0; i < N; i++) if ((N - 1 - i) % step === 0) {
       var dd = parseDay(days[i]);
       s += '<text x="' + X(i).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="10" fill="#8492a9">' + dd.getDate() + '/' + (dd.getMonth() + 1) + '</text>';
+    }
+    if (goal) {
+      var ty = Y(goal.kcal).toFixed(1);
+      s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + ty + '" y2="' + ty + '" stroke="#ffd166" stroke-opacity=".75" stroke-width="1.3" stroke-dasharray="6 5"/>' +
+           '<text x="' + (W - pr) + '" y="' + (+ty - 5) + '" text-anchor="end" font-size="9.5" fill="#ffd166">Obiettivo ' + f0.format(goal.kcal) + '</text>';
     }
     // tratti continui di giorni con registrazioni
     var runs = [], cur = [];
@@ -613,7 +709,7 @@
 
     var have = vals.filter(function (v) { return v !== null; });
     var avg = have.length ? have.reduce(function (a, b) { return a + b; }, 0) / have.length : 0;
-    $('chartStats').textContent = have.length ? 'Media ' + kc(avg) + ' kcal · ' + have.length + (have.length === 1 ? ' giorno' : ' giorni') + ' con registrazioni' : 'Nessuna registrazione in questo periodo';
+    $('chartStats').textContent = have.length ? 'Media ' + kc(avg) + ' kcal · ' + have.length + (have.length === 1 ? ' giorno' : ' giorni') + ' con registrazioni' + (goal ? ' · linea gialla: obiettivo' : '') : 'Nessuna registrazione in questo periodo';
   }
   (function chartEvents() {
     var box = $('chartBox');
@@ -723,7 +819,7 @@
     else {
       var t = sumOf(list);
       sm.classList.remove('hidden');
-      sm.innerHTML = '<div><div class="eyebrow">Totale ' + esc(dayLabel(sel).toLowerCase()) + '</div><strong>' + kc(t.k) + '<small>kcal</small></strong></div>' +
+      sm.innerHTML = '<div><div class="eyebrow">Totale ' + esc(dayLabel(sel).toLowerCase()) + '</div><strong>' + kc(t.k) + '<small>' + (goal ? '/ ' + f0.format(goal.kcal) + ' ' : '') + 'kcal</small></strong></div>' +
         '<div class="sum-macros"><span class="m-carb">C ' + gm(t.c) + ' g</span> · <span class="m-prot">P ' + gm(t.p) + ' g</span> · <span class="m-fat">G ' + gm(t.f) + ' g</span></div>';
     }
     var html = '';
@@ -896,6 +992,93 @@
     }
   });
 
+  /* ---- Obiettivo: finestra di impostazione ---- */
+  function openGoal() {
+    if (!goalsOk) {
+      openModal('<div class="modal-head"><div class="modal-title">Obiettivo giornaliero</div><button class="close-btn" data-close type="button" aria-label="Chiudi">×</button></div><div class="fatal" style="margin:0">Per salvare gli obiettivi serve una tabella in più. Su Supabase, nell\'SQL Editor, esegui il file <code>supabase-cibo-obiettivi.sql</code> e ricarica la pagina.</div>');
+      return;
+    }
+    var g = goal, sex = g ? g.sex : 'm', obj = g ? g.goal : 'maintain', manual = g ? g.manual : false;
+    var actOpts = Object.keys(ACT).map(function (k) { return '<option value="' + k + '"' + ((g ? g.activity : 'moderate') === k ? ' selected' : '') + '>' + esc(ACT[k].label) + '</option>'; }).join('');
+    function dec(n) { return n ? String(n).replace('.', ',') : ''; }
+    openModal('<div class="modal-head"><div class="modal-title">Obiettivo giornaliero</div><button class="close-btn" data-close type="button" aria-label="Chiudi">×</button></div>' +
+      '<form class="stack" id="gForm" novalidate>' +
+      '<div><div class="form-label">Sesso</div><div class="chips" id="gSex" role="radiogroup"></div></div>' +
+      '<div class="grid3"><div><label class="form-label" for="gAge">Età</label><input class="field" id="gAge" inputmode="numeric" autocomplete="off" placeholder="anni" value="' + dec(g && g.age) + '"></div>' +
+      '<div><label class="form-label" for="gW">Peso</label><input class="field" id="gW" inputmode="decimal" autocomplete="off" placeholder="kg" value="' + dec(g && g.weight) + '"></div>' +
+      '<div><label class="form-label" for="gH">Altezza</label><input class="field" id="gH" inputmode="decimal" autocomplete="off" placeholder="cm" value="' + dec(g && g.height) + '"></div></div>' +
+      '<div><label class="form-label" for="gAct">Attività fisica</label><select class="field" id="gAct">' + actOpts + '</select></div>' +
+      '<div><div class="form-label">Obiettivo</div><div class="chips" id="gObj" role="radiogroup"></div></div>' +
+      '<div class="calc" id="gCalc"></div>' +
+      '<div><button class="link-btn" id="gManualBtn" type="button"></button>' +
+      '<div class="grid2 hidden" id="gManual" style="margin-top:6px"><div><label class="form-label" for="gK">Calorie</label><input class="field" id="gK" inputmode="decimal" autocomplete="off"></div>' +
+      '<div><label class="form-label" for="gC">Carboidrati (g)</label><input class="field" id="gC" inputmode="decimal" autocomplete="off"></div>' +
+      '<div><label class="form-label" for="gP">Proteine (g)</label><input class="field" id="gP" inputmode="decimal" autocomplete="off"></div>' +
+      '<div><label class="form-label" for="gF">Grassi (g)</label><input class="field" id="gF" inputmode="decimal" autocomplete="off"></div></div></div>' +
+      '<div class="form-msg" id="gMsg" role="alert"></div>' +
+      '<div class="fine">Stima iniziale con la formula di Mifflin-St Jeor, pensata per adulti: non è una prescrizione medica. Controlla l\'andamento del peso e rivedi l\'obiettivo ogni 2–3 settimane.</div>' +
+      '<div class="form-actions"><button class="secondary" data-close type="button">Annulla</button><button class="primary" type="submit">Salva obiettivo</button></div></form>');
+
+    function paintChips() {
+      $('gSex').innerHTML = [['m', 'Uomo'], ['f', 'Donna']].map(function (x) { return '<button type="button" class="chip' + (sex === x[0] ? ' sel' : '') + '" role="radio" aria-checked="' + (sex === x[0]) + '" data-sx="' + x[0] + '">' + x[1] + '</button>'; }).join('');
+      $('gObj').innerHTML = Object.keys(GOALS).map(function (k) { var d = GOALS[k].d; return '<button type="button" class="chip' + (obj === k ? ' sel' : '') + '" role="radio" aria-checked="' + (obj === k) + '" data-ob="' + k + '">' + GOALS[k].label + (d ? ' (' + (d > 0 ? '+' : '−') + Math.abs(d) + ')' : '') + '</button>'; }).join('');
+    }
+    function readProfile() {
+      var p = { sex: sex, age: parseNum($('gAge').value), weight: parseNum($('gW').value), height: parseNum($('gH').value), activity: $('gAct').value, goal: obj };
+      p.ok = !isNaN(p.age) && p.age >= 16 && p.age <= 100 && !isNaN(p.weight) && p.weight >= 30 && p.weight <= 300 && !isNaN(p.height) && p.height >= 100 && p.height <= 250;
+      return p;
+    }
+    var last = null;
+    function paintCalc(fill) {
+      var p = readProfile(), box = $('gCalc');
+      if (!p.ok) { last = null; box.innerHTML = '<div class="calc-row"><span>Inserisci età, peso e altezza: il calcolo è automatico.</span></div>'; return; }
+      var c = calcGoal(p); last = c;
+      var delta = GOALS[p.goal].d;
+      var warn = '';
+      if (c.carbNeg) warn += 'Con questo peso e questo obiettivo le calorie non bastano nemmeno per proteine e grassi: i carboidrati sono stati portati a 0. ';
+      if (c.kcal < c.bmr) warn += 'Il target è sotto il metabolismo basale: valutalo con cautela, meglio con il parere di un professionista.';
+      box.innerHTML = '<div class="calc-row"><span>Metabolismo basale</span><b>' + f0.format(Math.round(c.bmr)) + ' kcal</b></div>' +
+        '<div class="calc-row"><span>Fabbisogno giornaliero (TDEE)</span><b>' + f0.format(Math.round(c.tdee)) + ' kcal</b></div>' +
+        '<div class="calc-main"><div><div class="eyebrow">Obiettivo calorie</div><strong>' + f0.format(c.kcal) + '<small>kcal</small></strong></div><span>' + (delta ? (delta > 0 ? '+' : '−') + Math.abs(delta) + ' kcal sul fabbisogno' : 'uguale al fabbisogno') + '</span></div>' +
+        '<div class="calc-macros"><div class="m-prot">Proteine<b>' + c.prot + ' g</b></div><div class="m-fat">Grassi<b>' + c.fat + ' g</b></div><div class="m-carb">Carboidrati<b>' + c.carb + ' g</b></div></div>' +
+        (warn ? '<div class="warn-note">' + warn + '</div>' : '');
+      if (fill !== false && !manual) { $('gK').value = c.kcal; $('gC').value = c.carb; $('gP').value = c.prot; $('gF').value = c.fat; }
+    }
+    function paintManual() {
+      $('gManual').classList.toggle('hidden', !manual);
+      $('gManualBtn').textContent = manual ? 'Usa il calcolo automatico' : 'Modifica i valori a mano';
+    }
+    paintChips();
+    if (g && manual) { $('gK').value = g.kcal; $('gC').value = g.carb; $('gP').value = g.prot; $('gF').value = g.fat; }
+    paintCalc(); paintManual();
+    $('gSex').addEventListener('click', function (e) { var b = e.target.closest('[data-sx]'); if (b) { sex = b.dataset.sx; paintChips(); paintCalc(); } });
+    $('gObj').addEventListener('click', function (e) { var b = e.target.closest('[data-ob]'); if (b) { obj = b.dataset.ob; paintChips(); paintCalc(); } });
+    ['gAge', 'gW', 'gH', 'gAct'].forEach(function (id) { $(id).addEventListener('input', function () { $('gMsg').textContent = ''; paintCalc(); }); });
+    $('gManualBtn').addEventListener('click', function () {
+      manual = !manual;
+      if (manual && last) { $('gK').value = last.kcal; $('gC').value = last.carb; $('gP').value = last.prot; $('gF').value = last.fat; }
+      if (!manual) paintCalc();
+      paintManual();
+    });
+    $('gForm').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var p = readProfile(), msg = $('gMsg');
+      if (isNaN(p.age) || p.age < 16 || p.age > 100) { msg.textContent = 'Inserisci un\'età tra 16 e 100 anni (la formula è pensata per adulti).'; $('gAge').focus(); return; }
+      if (isNaN(p.weight) || p.weight < 30 || p.weight > 300) { msg.textContent = 'Inserisci un peso tra 30 e 300 kg.'; $('gW').focus(); return; }
+      if (isNaN(p.height) || p.height < 100 || p.height > 250) { msg.textContent = 'Inserisci un\'altezza tra 100 e 250 cm.'; $('gH').focus(); return; }
+      var c = calcGoal(p), out = { sex: p.sex, age: Math.round(p.age), weight: round1(p.weight), height: round1(p.height), activity: p.activity, goal: p.goal, kcal: c.kcal, prot: c.prot, carb: c.carb, fat: c.fat, manual: false };
+      if (manual) {
+        var k = parseNum($('gK').value), cb = parseNum($('gC').value), pr = parseNum($('gP').value), ft = parseNum($('gF').value);
+        if (isNaN(k) || k < 500 || k > 10000) { msg.textContent = 'Le calorie devono essere tra 500 e 10.000.'; $('gK').focus(); return; }
+        if ([cb, pr, ft].some(function (x) { return isNaN(x) || x < 0 || x > 1000; })) { msg.textContent = 'Controlla i grammi di carboidrati, proteine e grassi (da 0 a 1000).'; return; }
+        out.kcal = Math.round(k); out.carb = round1(cb); out.prot = round1(pr); out.fat = round1(ft); out.manual = true;
+      }
+      saveGoal(out); closeModal(); render();
+      toast('Obiettivo salvato: ' + f0.format(out.kcal) + ' kcal al giorno');
+    });
+  }
+  function round1(n) { return Math.round(n * 10) / 10; }
+
   /* ---- Account ---- */
   $('btnAccount').addEventListener('click', function () {
     openModal('<div class="modal-head"><div class="modal-title">Account</div><button class="close-btn" data-close type="button" aria-label="Chiudi">×</button></div>' +
@@ -920,6 +1103,7 @@
       var rows = await fetchFoods();
       rows.forEach(function (x) { var f = normFood(x); foods.set(f.id, f); });
       loadedFoods = true;
+      try { goal = await fetchGoal(); } catch (e2) { if (isMissing(e2)) goalsOk = false; else console.error(e2); }
     } catch (e) {
       console.error(e);
       fatal(isMissing(e) ? '<strong>Le tabelle non esistono ancora.</strong><br>Apri Supabase → SQL Editor, esegui il file <code>supabase-cibo.sql</code> e ricarica questa pagina.' : 'Non riesco a leggere i dati: ' + esc((e && e.message) || 'errore sconosciuto') + '.');
@@ -933,6 +1117,7 @@
       .on('postgres_changes', { event: '*', schema: 'public', table: T_FOOD, filter: f }, onRemote)
       .on('postgres_changes', { event: '*', schema: 'public', table: T_LOG, filter: f }, onRemote)
       .subscribe();
+    if (goalsOk) sb.channel('cibo-goal').on('postgres_changes', { event: '*', schema: 'public', table: T_GOAL, filter: f }, onRemote).subscribe();
     document.addEventListener('visibilitychange', function () {
       if (document.hidden || queued) return;
       scheduleRefetch(200);

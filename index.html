@@ -208,8 +208,12 @@
     try {
       var cr = await sb.from('cibo_registro').select('grams,kcal_100').eq('day', y + '-' + pad(m + 1) + '-' + pad(now.getDate())).limit(2000);
       if (cr.error) throw cr.error;
-      if (!cr.data.length) $('statCibo').textContent = 'Nessun pasto registrato oggi';
-      else strong($('statCibo'), 'Oggi: ', new Intl.NumberFormat('it-IT', { maximumFractionDigits: 0 }).format(Math.round(cr.data.reduce(function (s, r) { return s + Number(r.grams) * Number(r.kcal_100) / 100; }, 0))) + ' kcal');
+      var tgt = 0;
+      try { var gr = await sb.from('cibo_obiettivi').select('kcal').limit(1); if (!gr.error && gr.data && gr.data[0]) tgt = Number(gr.data[0].kcal) || 0; } catch (e3) { /* obiettivo facoltativo */ }
+      var nf = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 0 });
+      var eaten = Math.round(cr.data.reduce(function (s, r) { return s + Number(r.grams) * Number(r.kcal_100) / 100; }, 0));
+      if (!cr.data.length && !tgt) $('statCibo').textContent = 'Nessun pasto registrato oggi';
+      else strong($('statCibo'), 'Oggi: ', nf.format(eaten) + (tgt ? ' / ' + nf.format(tgt) : '') + ' kcal');
     } catch (e) {
       $('statCibo').textContent = (e && (e.code === '42P01' || e.code === 'PGRST205')) ? 'Da configurare: vedi README' : 'Apri il diario';
     }

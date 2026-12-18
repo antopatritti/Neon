@@ -99,3 +99,29 @@ do $$ begin
 exception when duplicate_object then null;
 when undefined_object then null;
 end $$;
+
+-- Piatti: insiemi di alimenti con le loro grammature (items = [{food_id, name, grams}]).
+-- I valori nutrizionali non sono salvati: si calcolano dagli alimenti attuali.
+create table if not exists public.cibo_piatti (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  id text not null,
+  name text not null check (char_length(name) between 1 and 80),
+  items jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now(),
+  primary key (user_id, id)
+);
+
+alter table public.cibo_piatti enable row level security;
+
+do $$ begin
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'cibo_piatti' and policyname = 'Users manage own dishes') then
+    create policy "Users manage own dishes" on public.cibo_piatti
+      for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  end if;
+end $$;
+
+do $$ begin
+  alter publication supabase_realtime add table public.cibo_piatti;
+exception when duplicate_object then null;
+when undefined_object then null;
+end $$;

@@ -46,6 +46,7 @@ Pagina iniziale con accesso (login, registrazione, password dimenticata, reinvio
 | `supabase-schema.sql` | Tabelle delle spese (con RLS) |
 | `supabase-lezioni.sql` | Tabelle del registro lezioni (con RLS) |
 | `supabase-cibo.sql` | Tabelle di alimenti e diario alimentare (con RLS) |
+| `supabase-cibo-piatti.sql` | Tabella dei piatti salvati (già inclusa in `supabase-cibo.sql`: serve solo se hai già eseguito una versione precedente) |
 | `supabase-cibo-obiettivi.sql` | Tabella dell'obiettivo giornaliero (già inclusa in `supabase-cibo.sql`: serve solo se hai già eseguito la versione precedente) |
 | `supabase-lezioni-esami.sql` | Colonna delle date esame, per chi ha già creato le tabelle del registro |
 | `sw.js` | Service worker: cache dell'interfaccia |
@@ -74,6 +75,7 @@ Tutti i file stanno nella radice, senza sottocartelle.
 | `lezioni_materie` | Materie, con le date degli esami in una colonna `exams` (JSON) |
 | `lezioni_lezioni` | Lezioni: nome, stato (0 mancante, 1 incompleta, 2 completa), posizione |
 | `cibo_alimenti` | Alimenti: nome e valori per 100 g (kcal, carboidrati, proteine, grassi) |
+| `cibo_piatti` | Piatti: nome e lista di ingredienti (alimento + grammi). I valori nutrizionali si calcolano dagli alimenti attuali |
 | `cibo_obiettivi` | Obiettivo giornaliero: profilo (sesso, età, peso, altezza, attività, scopo) e target di calorie e macro. Una riga per utente |
 | `cibo_registro` | Diario: giorno, pasto, grammi e valori per 100 g dell'alimento al momento dell'inserimento |
 
@@ -112,6 +114,10 @@ Carica tutti i file nella radice del repository. In **Settings → Pages** scegl
 
 ---
 
+### Piatti (alimentazione)
+
+In **Alimenti → Piatti** crei un piatto scegliendo gli alimenti già salvati e i grammi di ciascuno (es. pasta 80 g, passata 100 g, olio 10 g). Nel **Diario** scegli "Piatto salvato", il pasto e le porzioni (½, 1, 1½, 2 o un numero a piacere): ogni ingrediente viene aggiunto al diario come riga normale, modificabile o eliminabile, e un solo tocco su "Annulla" toglie tutto. Se correggi un alimento, i piatti che lo usano si aggiornano; i giorni già registrati restano com'erano.
+
 ### Obiettivo giornaliero (alimentazione)
 
 Dal pulsante **Obiettivo** (o **Imposta**) nella home di Alimentazione inserisci sesso, età, peso, altezza, attività e scopo. L'app calcola il metabolismo basale (Mifflin-St Jeor), lo moltiplica per il livello di attività e aggiunge −300 / 0 / +250 kcal. Proteine 1,8 g/kg, grassi 0,9 g/kg, carboidrati con le calorie rimaste. I valori si possono anche scrivere a mano. Il calcolo avviene solo quando salvi, non a ogni apertura; dopo 3 settimane compare un promemoria per rivederlo. Sono stime generiche, non consigli medici.
@@ -149,6 +155,7 @@ Se il dispositivo contiene spese della vecchia versione locale, dopo il login NE
 | Il link nell'email apre `localhost` o una pagina d'errore | *Site URL* e *Redirect URLs* non corretti (passaggio 4) |
 | Il registro dice che le tabelle non esistono | Esegui `supabase-lezioni.sql` |
 | L'alimentazione dice che le tabelle non esistono | Esegui `supabase-cibo.sql` |
+| Nella scheda Piatti compare l'avviso sulla tabella | Esegui `supabase-cibo-piatti.sql` e ricarica |
 | Il pulsante Obiettivo chiede di eseguire un file SQL | Esegui `supabase-cibo-obiettivi.sql` e ricarica |
 | Gli esami non si salvano e compare un avviso | Esegui `supabase-lezioni-esami.sql` |
 | Dopo un aggiornamento vedo la pagina vecchia | Incrementa la versione in `sw.js`, poi svuota la cache come indicato sopra |

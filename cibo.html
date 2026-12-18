@@ -145,6 +145,14 @@
     .chips { display: flex; flex-wrap: wrap; gap: 7px; }
     .chip { min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: rgba(17,24,39,.7); color: #b9c7d9; font-size: 12px; font-weight: 700; }
     .chip.sel { background: rgba(80,243,223,.14); border-color: rgba(80,243,223,.6); color: var(--cyan); }
+    .seg.full { display: flex; width: 100%; }
+    .seg.full button { flex: 1; min-height: 38px; font-size: 12px; }
+    .dish-ing { display: grid; grid-template-columns: minmax(0, 1fr) 84px 34px; gap: 7px; align-items: center; }
+    .dish-ing .field { min-height: 44px; padding-top: 0; padding-bottom: 0; font-size: 13px; }
+    .dish-ing .x { min-height: 44px; border: 0; background: none; color: #ff9aa8; font-size: 20px; }
+    .dish-ing.gone .field:first-child { border-color: rgba(255,154,168,.6); }
+    .tx-meta .ing { display: block; margin-top: 3px; color: #7e91a9; white-space: normal; }
+    .tx-meta .ing .bad { color: #ff9aa8; }
     .chip.quick { min-width: 58px; padding: 0 12px; font-variant-numeric: tabular-nums; }
     .preview { min-height: 44px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; padding: 10px 13px; border-radius: 13px; background: rgba(80,243,223,.06); border: 1px dashed rgba(80,243,223,.25); font-size: 12px; color: #b6c4d6; font-variant-numeric: tabular-nums; }
     .preview b { font-size: 17px; letter-spacing: -.03em; color: var(--cyan); }
@@ -274,7 +282,9 @@
         <div class="section-title">Aggiungi al diario</div>
         <div id="noFoods" class="empty hidden"><strong>Non hai ancora alimenti</strong>Salva un alimento con le sue calorie per 100 g e potrai sceglierlo qui.<br><button class="primary" id="goFoods" type="button">Crea il primo alimento</button></div>
         <form class="stack" id="addForm" novalidate>
+          <div class="seg full" id="addMode" role="group" aria-label="Cosa aggiungere"><button type="button" data-mode="food" class="on">Alimento</button><button type="button" data-mode="dish">Piatto salvato</button></div>
           <div><div class="form-label">Pasto</div><div class="chips" id="mealChips" role="radiogroup" aria-label="Pasto"></div></div>
+          <div class="stack" id="singleBox">
           <div>
             <label class="form-label" for="foodSearch">Alimento</label>
             <input class="field" id="foodSearch" type="search" placeholder="Cerca tra i tuoi alimenti…" autocomplete="off" style="margin-bottom:8px" />
@@ -286,6 +296,17 @@
             <div class="chips" id="quickGrams" style="margin-top:9px"></div>
           </div>
           <div class="preview" id="addPreview"></div>
+          </div>
+          <div class="stack hidden" id="dishBox">
+            <div id="noDishes" class="empty hidden"><strong>Non hai ancora piatti</strong>Crea un piatto con i tuoi alimenti e le grammature: poi lo registri con un tocco.<br><button class="primary" id="goDishes" type="button">Crea il primo piatto</button></div>
+            <div id="dishPick" class="stack">
+              <div><label class="form-label" for="dishSelect">Piatto</label><select class="field" id="dishSelect" aria-label="Scegli un piatto"></select></div>
+              <div><label class="form-label" for="portIn">Porzioni</label>
+                <input class="field amount-field" id="portIn" inputmode="decimal" autocomplete="off" value="1" />
+                <div class="chips" id="quickPort" style="margin-top:9px"></div></div>
+              <div class="preview" id="dishPreview"></div>
+            </div>
+          </div>
           <div class="form-msg" id="addMsg" role="alert"></div>
           <button class="primary wide" id="addBtn" type="submit">Aggiungi al diario</button>
         </form>
@@ -296,6 +317,8 @@
 
     <!-- ALIMENTI -->
     <section class="tab-panel" id="tab-alimenti">
+      <div class="seg full" id="libMode" role="group" aria-label="Libreria" style="margin-bottom:12px"><button type="button" data-lib="foods" class="on">Alimenti</button><button type="button" data-lib="dishes">Piatti</button></div>
+      <div id="foodsPane">
       <div class="panel foodform">
         <div class="section-title" id="foodFormTitle">Nuovo alimento</div>
         <form class="stack" id="foodForm" novalidate>
@@ -314,6 +337,12 @@
       </div>
       <div class="toolbar"><input class="search" id="foodFilter" type="search" placeholder="Cerca tra i tuoi alimenti…" autocomplete="off" aria-label="Cerca alimento" /></div>
       <div class="tx-list" id="foodList"></div>
+      </div>
+      <div id="dishesPane" class="hidden">
+        <div id="dishSetup" class="fatal hidden" style="margin:0 0 12px">Per salvare i piatti serve una tabella in più. Su Supabase, nell'SQL Editor, esegui il file <code>supabase-cibo-piatti.sql</code> e ricarica la pagina.</div>
+        <button class="primary wide" id="newDish" type="button">+ Nuovo piatto</button>
+        <div class="tx-list" id="dishList" style="margin-top:14px"></div>
+      </div>
     </section>
 
     <nav class="bottom-nav" aria-label="Sezioni">
@@ -332,7 +361,7 @@
 
   /* ================= Configurazione e utilità ================= */
   var cfg = window.NEON_SUPABASE_CONFIG || {};
-  var T_FOOD = 'cibo_alimenti', T_LOG = 'cibo_registro', T_GOAL = 'cibo_obiettivi';
+  var T_FOOD = 'cibo_alimenti', T_LOG = 'cibo_registro', T_GOAL = 'cibo_obiettivi', T_DISH = 'cibo_piatti';
   var MEALS = [['colazione', 'Colazione'], ['pranzo', 'Pranzo'], ['spuntino', 'Spuntino'], ['cena', 'Cena']];
   var QUICK = [50, 100, 150, 200, 250];
   var sb = null, user = null;
@@ -388,6 +417,7 @@
   var entries = new Map();    // id -> registrazione
   var lo = null, hi = null;   // giorni già caricati (intervallo continuo)
   var loadedFoods = false;
+  var dishes = new Map(), dishesOk = true, addMode = 'food', libMode = 'foods', selDish = '';
   var goal = null, goalsOk = true;   // obiettivo giornaliero (una riga per utente)
   var tab = 'oggi', sel = today(), viewEnd = today();
   var rangeDays = [7, 14, 30, 90].indexOf(lsGet('cibo-range', 14)) >= 0 ? lsGet('cibo-range', 14) : 14;
@@ -468,6 +498,7 @@
       foods = new Map(); fr.forEach(function (r) { var f = normFood(r); foods.set(f.id, f); });
       entries = new Map(); er.forEach(function (r) { var e = normEntry(r); entries.set(e.id, e); });
       if (goalsOk) { try { goal = await fetchGoal(); } catch (e2) { /* si tiene l'obiettivo attuale */ } }
+      if (dishesOk) { try { var dr = await fetchDishes(); dishes = new Map(); dr.forEach(function (d) { dishes.set(d.id, d); }); } catch (e3) { /* si tengono i piatti attuali */ } }
       render();
     } catch (e) { console.error(e); }
   }
@@ -503,6 +534,31 @@
     var row = { user_id: user.id, sex: g.sex, age: g.age, weight_kg: g.weight, height_cm: g.height, activity: g.activity, goal: g.goal,
       kcal: g.kcal, prot: g.prot, carb: g.carb, fat: g.fat, manual: g.manual, updated_at: g.updated };
     enqueue(async function () { ok(await sb.from(T_GOAL).upsert(row, { onConflict: 'user_id' })); });
+  }
+
+  /* ---- Piatti: elenco di alimenti con grammature ---- */
+  function normDish(r) {
+    var it = Array.isArray(r.items) ? r.items : [];
+    return { id: r.id, name: String(r.name || ''), items: it.map(function (x) { return { food_id: String(x.food_id || ''), name: String(x.name || ''), grams: +x.grams || 0 }; }).filter(function (x) { return x.grams > 0; }), created_at: r.created_at || '' };
+  }
+  async function fetchDishes() {
+    var r = ok(await sb.from(T_DISH).select('id,name,items,created_at').order('name').order('id'));
+    return (r.data || []).map(normDish);
+  }
+  function dishRow(d) { return { user_id: user.id, id: d.id, name: d.name, items: d.items.map(function (x) { return { food_id: x.food_id, name: x.name, grams: x.grams }; }) }; }
+  function dbSaveDish(d) { enqueue(async function () { ok(await sb.from(T_DISH).upsert(dishRow(d), { onConflict: 'user_id,id' })); }); }
+  function dbDeleteDish(id) { enqueue(async function () { ok(await mine(sb.from(T_DISH).delete().eq('id', id))); }); }
+  // Valori sempre ricalcolati dagli alimenti attuali: se correggi un alimento, il piatto si aggiorna.
+  function dishLines(d, mult) {
+    return d.items.map(function (it) {
+      var f = foods.get(it.food_id), g = Math.round(it.grams * mult * 100) / 100;
+      return { it: it, food: f, grams: g, n: f ? { k: f.kcal * g / 100, c: f.carb * g / 100, p: f.prot * g / 100, f: f.fat * g / 100 } : null };
+    });
+  }
+  function dishTotals(d, mult) {
+    var t = { k: 0, c: 0, p: 0, f: 0, missing: 0, g: 0 };
+    dishLines(d, mult || 1).forEach(function (l) { if (!l.n) { t.missing++; return; } t.g += l.grams; t.k += l.n.k; t.c += l.n.c; t.p += l.n.p; t.f += l.n.f; });
+    return t;
   }
 
   function entryRow(e) {
@@ -577,7 +633,7 @@
     $('dayNext').setAttribute('aria-label', 'Giorno successivo');
     if (tab === 'oggi') renderToday();
     if (tab === 'diario') renderDiary();
-    if (tab === 'alimenti') renderFoods();
+    if (tab === 'alimenti') { renderFoods(); renderDishes(); }
   }
 
   /* ---- Dashboard ---- */
@@ -790,8 +846,66 @@
     $('addPreview').innerHTML = previewHtml(f, g);
     $('addMsg').textContent = '';
   }
+  /* ---- Diario: aggiungere un piatto ---- */
+  function paintMode() {
+    $('singleBox').classList.toggle('hidden', addMode !== 'food');
+    $('dishBox').classList.toggle('hidden', addMode !== 'dish');
+    document.querySelectorAll('#addMode button').forEach(function (b) { b.classList.toggle('on', b.dataset.mode === addMode); });
+    $('addBtn').textContent = addMode === 'dish' ? 'Aggiungi il piatto al diario' : 'Aggiungi al diario';
+    var none = !dishes.size;
+    $('noDishes').classList.toggle('hidden', !none); $('dishPick').classList.toggle('hidden', none);
+    $('addBtn').classList.toggle('hidden', addMode === 'dish' && none);
+    $('goDishes').classList.toggle('hidden', !dishesOk);
+  }
+  $('addMode').addEventListener('click', function (e) { var b = e.target.closest('[data-mode]'); if (!b) return; addMode = b.dataset.mode; $('addMsg').textContent = ''; paintMode(); });
+  $('goDishes').addEventListener('click', function () { libMode = 'dishes'; go('alimenti'); setTimeout(function () { renderDishes(); openDish(); }, 150); });
+  var QP = [0.5, 1, 1.5, 2];
+  $('quickPort').innerHTML = QP.map(function (p) { return '<button type="button" class="chip quick" data-p="' + p + '">' + (p === 0.5 ? '½' : p === 1.5 ? '1½' : p) + '</button>'; }).join('');
+  $('quickPort').addEventListener('click', function (e) { var b = e.target.closest('[data-p]'); if (!b) return; $('portIn').value = String(b.dataset.p).replace('.', ','); updateDishPreview(); });
+  $('portIn').addEventListener('input', updateDishPreview);
+  $('dishSelect').addEventListener('change', function () { selDish = this.value; updateDishPreview(); });
+  function buildDishSelect() {
+    var el = $('dishSelect'), all = Array.from(dishes.values()).sort(byName);
+    if (selDish && !dishes.has(selDish)) selDish = '';
+    if (!selDish && all.length) selDish = all[0].id;
+    el.innerHTML = all.map(function (d) { var t = dishTotals(d, 1); return '<option value="' + esc(d.id) + '"' + (d.id === selDish ? ' selected' : '') + '>' + esc(d.name) + ' · ' + kc(t.k) + ' kcal</option>'; }).join('');
+    el.value = selDish;
+  }
+  function readPort() { var p = parseNum($('portIn').value); return isNaN(p) ? NaN : p; }
+  function updateDishPreview() {
+    var d = dishes.get(selDish), p = readPort(), box = $('dishPreview');
+    $('addMsg').textContent = '';
+    if (!d || !(p > 0)) { box.innerHTML = '<span class="muted">Scegli il piatto e le porzioni: i valori si calcolano da soli.</span>'; return; }
+    var t = dishTotals(d, p);
+    box.innerHTML = '<b>' + kc(t.k) + ' kcal</b><span><span class="m-carb">C ' + gm(t.c) + '</span> · <span class="m-prot">P ' + gm(t.p) + '</span> · <span class="m-fat">G ' + gm(t.f) + '</span> g</span>' +
+      '<span class="muted" style="flex-basis:100%;font-size:11px">' + d.items.length + (d.items.length === 1 ? ' ingrediente' : ' ingredienti') + ' · ' + fG.format(Math.round(t.g)) + ' g in tutto' + (t.missing ? ' · <span style="color:#ff9aa8">' + t.missing + ' alimento/i eliminato/i, saltato/i</span>' : '') + '</span>';
+  }
+  function addDishToDiary(d, p, mealKey, day) {
+    var lines = dishLines(d, p).filter(function (l) { return l.food; });
+    var base = Date.now(), added = [];
+    lines.forEach(function (l, i) {
+      var f = l.food;
+      var e = { id: 'e' + rid(), day: day, meal: mealKey, food_id: f.id, name: f.name, grams: l.grams, kcal_100: f.kcal, carb_100: f.carb, prot_100: f.prot, fat_100: f.fat, created_at: new Date(base + i).toISOString() };
+      entries.set(e.id, e); dbInsertEntry(e); added.push(e);
+    });
+    return added;
+  }
+  function addDishSubmit() {
+    var d = dishes.get(selDish), p = readPort(), msg = $('addMsg');
+    $('portIn').classList.remove('invalid');
+    if (!d) { msg.textContent = 'Scegli prima un piatto.'; return; }
+    if (isNaN(p) || p <= 0 || p > 20) { msg.textContent = 'Le porzioni devono essere tra 0,1 e 20 (es. 1 oppure 0,5).'; $('portIn').classList.add('invalid'); $('portIn').focus(); return; }
+    var t = dishTotals(d, p);
+    var added = addDishToDiary(d, p, meal, sel);
+    if (!added.length) { msg.textContent = 'Gli alimenti di questo piatto sono stati eliminati: modifica il piatto.'; return; }
+    toast('Aggiunto: ' + d.name + (p !== 1 ? ' ×' + String(p).replace('.', ',') : '') + ' · ' + kc(t.k) + ' kcal', 'Annulla', function () { added.forEach(function (e) { entries.delete(e.id); dbDeleteEntry(e.id); }); render(); });
+    $('portIn').value = '1';
+    render();
+  }
+
   $('addForm').addEventListener('submit', function (ev) {
     ev.preventDefault();
+    if (addMode === 'dish') { addDishSubmit(); return; }
     var f = foods.get(selFood), g = parseNum($('gramsIn').value), msg = $('addMsg');
     $('gramsIn').classList.remove('invalid');
     if (!f) { msg.textContent = 'Scegli prima un alimento.'; $('foodSelect').focus(); return; }
@@ -812,7 +926,7 @@
     var has = foods.size > 0;
     $('noFoods').classList.toggle('hidden', has);
     $('addForm').classList.toggle('hidden', !has);
-    renderMealChips(); buildSelect(); updatePreview();
+    renderMealChips(); buildSelect(); updatePreview(); paintMode(); buildDishSelect(); updateDishPreview();
     var list = (dayIndex().get(sel) || []).slice().sort(function (a, b) { return a.created_at.localeCompare(b.created_at); });
     var sm = $('daySum');
     if (!list.length) sm.classList.add('hidden');
@@ -961,6 +1075,97 @@
   $('foodCancel').addEventListener('click', function () { resetFoodForm(); });
   $('foodFilter').addEventListener('input', function () { foodFilterQ = this.value; renderFoodList(); });
 
+  function paintLib() {
+    $('foodsPane').classList.toggle('hidden', libMode !== 'foods');
+    $('dishesPane').classList.toggle('hidden', libMode !== 'dishes');
+    document.querySelectorAll('#libMode button').forEach(function (b) { b.classList.toggle('on', b.dataset.lib === libMode); });
+  }
+  $('libMode').addEventListener('click', function (e) { var b = e.target.closest('[data-lib]'); if (!b) return; libMode = b.dataset.lib; paintLib(); renderDishes(); });
+  function renderDishes() {
+    paintLib();
+    $('dishSetup').classList.toggle('hidden', dishesOk);
+    $('newDish').classList.toggle('hidden', !dishesOk);
+    var list = Array.from(dishes.values()).sort(byName), html = '';
+    if (!dishesOk) html = '';
+    else if (!list.length) html = '<div class="empty"><strong>Nessun piatto salvato</strong>Un piatto è un insieme di alimenti con le loro grammature, per esempio "Pasta al pomodoro". Lo crei una volta e lo registri nel diario con un tocco.</div>';
+    list.forEach(function (d) {
+      var t = dishTotals(d, 1);
+      var ing = d.items.map(function (it) { var f = foods.get(it.food_id); return f ? esc(f.name) + ' ' + fG.format(it.grams) + ' g' : '<span class="bad">' + esc(it.name || 'alimento') + ' (eliminato)</span>'; }).join(' · ');
+      html += '<div class="tx-row" data-id="' + esc(d.id) + '"><div class="tx-main"><div class="tx-name">' + esc(d.name) + '</div>' +
+        '<div class="tx-meta">' + kc(t.k) + ' kcal · <span class="m-carb">C ' + gm(t.c) + '</span> · <span class="m-prot">P ' + gm(t.p) + '</span> · <span class="m-fat">G ' + gm(t.f) + '</span> · ' + fG.format(Math.round(t.g)) + ' g<span class="ing">' + ing + '</span></div></div>' +
+        '<div class="tx-side"><div class="tx-actions"><button class="tiny go" data-act="use" type="button">Registra</button><button class="tiny" data-act="edit" type="button">Modifica</button><button class="tiny del" data-act="del" type="button">Elimina</button></div></div></div>';
+    });
+    $('dishList').innerHTML = html;
+  }
+  $('newDish').addEventListener('click', function () { openDish(); });
+  $('dishList').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-act]'); if (!b) return;
+    var id = b.closest('.tx-row').dataset.id, d = dishes.get(id); if (!d) return;
+    if (b.dataset.act === 'use') { selDish = id; addMode = 'dish'; $('portIn').value = '1'; go('diario'); }
+    else if (b.dataset.act === 'edit') openDish(id);
+    else if (b.dataset.act === 'del') {
+      dishes.delete(id); if (selDish === id) selDish = '';
+      dbDeleteDish(id); render();
+      toast('Piatto eliminato: ' + d.name + ' (il diario resta com\'è)', 'Annulla', function () { dishes.set(d.id, d); dbSaveDish(d); render(); });
+    }
+  });
+  function openDish(id) {
+    if (!dishesOk) { go('alimenti'); libMode = 'dishes'; renderDishes(); return; }
+    if (!foods.size) { toast('Prima salva almeno un alimento.'); libMode = 'foods'; go('alimenti'); return; }
+    var d = id ? dishes.get(id) : null;
+    var rows = d ? d.items.map(function (x) { return { food_id: x.food_id, name: x.name, grams: x.grams }; }) : [{ food_id: '', name: '', grams: 0 }];
+    var all = Array.from(foods.values()).sort(byName);
+    openModal('<div class="modal-head"><div class="modal-title">' + (d ? 'Modifica piatto' : 'Nuovo piatto') + '</div><button class="close-btn" data-close type="button" aria-label="Chiudi">×</button></div>' +
+      '<form class="stack" id="dForm" novalidate><div><label class="form-label" for="dName">Nome del piatto</label><input class="field" id="dName" maxlength="80" autocomplete="off" placeholder="Es. Pasta al pomodoro" value="' + esc(d ? d.name : '') + '"></div>' +
+      '<div><div class="form-label">Ingredienti e grammi</div><div class="stack" id="dRows" style="gap:8px"></div>' +
+      '<button class="secondary" id="dAdd" type="button" style="margin-top:9px;width:100%">+ Aggiungi ingrediente</button></div>' +
+      '<div class="preview" id="dPrev"></div><div class="form-msg" id="dMsg" role="alert"></div>' +
+      '<div class="form-actions"><button class="secondary" data-close type="button">Annulla</button><button class="primary" type="submit">Salva piatto</button></div></form>');
+    function paintRows() {
+      $('dRows').innerHTML = rows.map(function (r, i) {
+        var gone = r.food_id && !foods.has(r.food_id);
+        var opts = '<option value="">Scegli alimento…</option>' + (gone ? '<option value="' + esc(r.food_id) + '" selected>' + esc(r.name || 'Alimento eliminato') + ' (eliminato)</option>' : '') +
+          all.map(function (f) { return '<option value="' + esc(f.id) + '"' + (f.id === r.food_id ? ' selected' : '') + '>' + esc(f.name) + '</option>'; }).join('');
+        return '<div class="dish-ing' + (gone ? ' gone' : '') + '"><select class="field" data-i="' + i + '" data-k="food" aria-label="Alimento ' + (i + 1) + '">' + opts + '</select>' +
+          '<input class="field" data-i="' + i + '" data-k="g" inputmode="decimal" autocomplete="off" placeholder="grammi" aria-label="Grammi ' + (i + 1) + '" value="' + (r.grams ? String(r.grams).replace('.', ',') : '') + '">' +
+          '<button class="x" type="button" data-rm="' + i + '" aria-label="Rimuovi ingrediente">×</button></div>';
+      }).join('');
+      prev();
+    }
+    function prev() {
+      var t = { k: 0, c: 0, p: 0, f: 0, g: 0 }, n = 0;
+      rows.forEach(function (r) { var f = foods.get(r.food_id); if (f && r.grams > 0) { n++; t.g += r.grams; t.k += f.kcal * r.grams / 100; t.c += f.carb * r.grams / 100; t.p += f.prot * r.grams / 100; t.f += f.fat * r.grams / 100; } });
+      $('dPrev').innerHTML = n ? '<b>' + kc(t.k) + ' kcal</b><span><span class="m-carb">C ' + gm(t.c) + '</span> · <span class="m-prot">P ' + gm(t.p) + '</span> · <span class="m-fat">G ' + gm(t.f) + '</span> g</span><span class="muted" style="flex-basis:100%;font-size:11px">Totale per 1 porzione · ' + fG.format(Math.round(t.g)) + ' g</span>' : '<span class="muted">Aggiungi gli ingredienti: i valori del piatto si calcolano da soli.</span>';
+    }
+    paintRows();
+    $('dRows').addEventListener('input', function (e) {
+      var el = e.target, i = +el.dataset.i; if (isNaN(i)) return;
+      if (el.dataset.k === 'g') { var g = parseNum(el.value); rows[i].grams = isNaN(g) ? 0 : g; }
+      else { rows[i].food_id = el.value; var f = foods.get(el.value); rows[i].name = f ? f.name : ''; if (f && !rows[i].grams && lastGrams[f.id]) { rows[i].grams = lastGrams[f.id]; var gi = el.closest('.dish-ing').querySelector('[data-k=g]'); gi.value = String(rows[i].grams).replace('.', ','); } }
+      $('dMsg').textContent = ''; prev();
+    });
+    $('dRows').addEventListener('click', function (e) { var b = e.target.closest('[data-rm]'); if (!b) return; rows.splice(+b.dataset.rm, 1); if (!rows.length) rows.push({ food_id: '', name: '', grams: 0 }); paintRows(); });
+    $('dAdd').addEventListener('click', function () { rows.push({ food_id: '', name: '', grams: 0 }); paintRows(); var s = $('dRows').querySelectorAll('select'); s[s.length - 1].focus(); });
+    $('dForm').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var name = $('dName').value.trim().replace(/\s+/g, ' '), msg = $('dMsg');
+      if (!name) { msg.textContent = 'Dai un nome al piatto.'; $('dName').focus(); return; }
+      var dup = Array.from(dishes.values()).some(function (x) { return x.id !== (d && d.id) && x.name.toLowerCase() === name.toLowerCase(); });
+      if (dup) { msg.textContent = 'Hai già un piatto con questo nome.'; $('dName').focus(); return; }
+      var items = [];
+      for (var i = 0; i < rows.length; i++) {
+        var r = rows[i]; if (!r.food_id && !r.grams) continue;
+        if (!r.food_id) { msg.textContent = 'Scegli l\'alimento della riga ' + (i + 1) + '.'; return; }
+        if (!(r.grams > 0) || r.grams > 10000) { msg.textContent = 'Controlla i grammi della riga ' + (i + 1) + ' (da 0 a 10.000).'; return; }
+        items.push({ food_id: r.food_id, name: r.name, grams: Math.round(r.grams * 100) / 100 });
+      }
+      if (!items.length) { msg.textContent = 'Aggiungi almeno un ingrediente con i grammi.'; return; }
+      var nd = { id: d ? d.id : 'd' + rid(), name: name, items: items, created_at: d ? d.created_at : new Date().toISOString() };
+      dishes.set(nd.id, nd); dbSaveDish(nd); closeModal(); render();
+      toast('Piatto salvato: ' + name, 'Registra', function () { selDish = nd.id; addMode = 'dish'; $('portIn').value = '1'; go('diario'); });
+    });
+  }
+
   function renderFoods() { renderFoodList(); updateHint(); }
   function renderFoodList() {
     var q = foodFilterQ.trim().toLowerCase();
@@ -1104,6 +1309,7 @@
       rows.forEach(function (x) { var f = normFood(x); foods.set(f.id, f); });
       loadedFoods = true;
       try { goal = await fetchGoal(); } catch (e2) { if (isMissing(e2)) goalsOk = false; else console.error(e2); }
+      try { (await fetchDishes()).forEach(function (d) { dishes.set(d.id, d); }); } catch (e3) { if (isMissing(e3)) dishesOk = false; else console.error(e3); }
     } catch (e) {
       console.error(e);
       fatal(isMissing(e) ? '<strong>Le tabelle non esistono ancora.</strong><br>Apri Supabase → SQL Editor, esegui il file <code>supabase-cibo.sql</code> e ricarica questa pagina.' : 'Non riesco a leggere i dati: ' + esc((e && e.message) || 'errore sconosciuto') + '.');
@@ -1117,6 +1323,7 @@
       .on('postgres_changes', { event: '*', schema: 'public', table: T_FOOD, filter: f }, onRemote)
       .on('postgres_changes', { event: '*', schema: 'public', table: T_LOG, filter: f }, onRemote)
       .subscribe();
+    if (dishesOk) sb.channel('cibo-dish').on('postgres_changes', { event: '*', schema: 'public', table: T_DISH, filter: f }, onRemote).subscribe();
     if (goalsOk) sb.channel('cibo-goal').on('postgres_changes', { event: '*', schema: 'public', table: T_GOAL, filter: f }, onRemote).subscribe();
     document.addEventListener('visibilitychange', function () {
       if (document.hidden || queued) return;

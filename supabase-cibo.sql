@@ -125,3 +125,22 @@ do $$ begin
 exception when duplicate_object then null;
 when undefined_object then null;
 end $$;
+
+-- Pasti personalizzati (fuori casa o senza valori esatti): nuove colonne sul diario.
+-- Le righe esistenti restano valide: diventano automaticamente "measured" (misurato).
+-- Le regole RLS gia attive sulla tabella valgono anche per le nuove colonne.
+--   measured  = alimento pesato (comportamento di sempre)
+--   estimated = pasto con valori approssimativi, inseriti come totali
+--   unlogged  = pasto mangiato di cui non si conoscono i valori (nessun valore salvato)
+alter table public.cibo_registro add column if not exists kind text not null default 'measured'
+  check (kind in ('measured', 'estimated', 'unlogged'));
+alter table public.cibo_registro add column if not exists note text
+  check (note is null or char_length(note) <= 200);
+alter table public.cibo_registro add column if not exists kcal_tot numeric(8,1)
+  check (kcal_tot is null or (kcal_tot >= 0 and kcal_tot <= 10000));
+alter table public.cibo_registro add column if not exists carb_tot numeric(7,1)
+  check (carb_tot is null or (carb_tot >= 0 and carb_tot <= 1000));
+alter table public.cibo_registro add column if not exists prot_tot numeric(7,1)
+  check (prot_tot is null or (prot_tot >= 0 and prot_tot <= 1000));
+alter table public.cibo_registro add column if not exists fat_tot numeric(7,1)
+  check (fat_tot is null or (fat_tot >= 0 and fat_tot <= 1000));

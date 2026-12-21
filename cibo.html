@@ -145,6 +145,7 @@
     .chips { display: flex; flex-wrap: wrap; gap: 7px; }
     .chip { min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: rgba(17,24,39,.7); color: #b9c7d9; font-size: 12px; font-weight: 700; }
     .chip.sel { background: rgba(80,243,223,.14); border-color: rgba(80,243,223,.6); color: var(--cyan); }
+    .seg.full button.w3 { flex: 1.7; }
     .seg.full { display: flex; width: 100%; }
     .seg.full button { flex: 1; min-height: 38px; font-size: 12px; }
     .dish-ing { display: grid; grid-template-columns: minmax(0, 1fr) 84px 34px; gap: 7px; align-items: center; }
@@ -153,6 +154,15 @@
     .dish-ing.gone .field:first-child { border-color: rgba(255,154,168,.6); }
     .tx-meta .ing { display: block; margin-top: 3px; color: #7e91a9; white-space: normal; }
     .tx-meta .ing .bad { color: #ff9aa8; }
+    .kind { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 999px; font-size: 10px; font-weight: 750; letter-spacing: .02em; line-height: 1.5; }
+    .kind.est { color: var(--cyan); border: 1px solid rgba(80,243,223,.38); background: rgba(80,243,223,.07); }
+    .kind.unl { color: #ffd166; border: 1px dashed rgba(255,209,102,.55); background: rgba(255,209,102,.06); }
+    .tx-meta .note { display: block; margin-top: 3px; color: #7e91a9; white-space: normal; overflow-wrap: anywhere; }
+    .sum-flag { flex-basis: 100%; font-size: 11px; line-height: 1.5; color: #9fe9df; }
+    .sum-flag.unl, .hero-flag.unl { color: #ffcf8a; }
+    .hero-flag { color: #9fe9df; }
+    .lg { display: inline-block; width: 8px; height: 8px; margin: 0 4px 0 8px; border-radius: 50%; vertical-align: -1px; border: 1.6px solid #50f3df; }
+    .lg.inc { border: 1.4px dashed #ffd166; }
     .chip.quick { min-width: 58px; padding: 0 12px; font-variant-numeric: tabular-nums; }
     .preview { min-height: 44px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; padding: 10px 13px; border-radius: 13px; background: rgba(80,243,223,.06); border: 1px dashed rgba(80,243,223,.25); font-size: 12px; color: #b6c4d6; font-variant-numeric: tabular-nums; }
     .preview b { font-size: 17px; letter-spacing: -.03em; color: var(--cyan); }
@@ -271,7 +281,7 @@
           <div class="seg" id="rangeSeg" role="group" aria-label="Periodo del grafico"><button type="button" data-r="7">7 g</button><button type="button" data-r="14">14 g</button><button type="button" data-r="30">30 g</button><button type="button" data-r="90">90 g</button></div>
         </div>
         <div class="chart-box" id="chartBox"></div>
-        <div class="chart-note"><span id="chartStats"></span><span>Tocca un giorno per aprirlo</span></div>
+        <div class="chart-note"><span id="chartStats"></span><span>Tocca un giorno per aprirlo</span><span id="chartLegend" class="hidden" style="flex-basis:100%"></span></div>
       </div>
       <button class="primary wide" id="goDiary" type="button">+ Aggiungi al diario</button>
     </section>
@@ -282,8 +292,8 @@
         <div class="section-title">Aggiungi al diario</div>
         <div id="noFoods" class="empty hidden"><strong>Non hai ancora alimenti</strong>Salva un alimento con le sue calorie per 100 g e potrai sceglierlo qui.<br><button class="primary" id="goFoods" type="button">Crea il primo alimento</button></div>
         <form class="stack" id="addForm" novalidate>
-          <div class="seg full" id="addMode" role="group" aria-label="Cosa aggiungere"><button type="button" data-mode="food" class="on">Alimento</button><button type="button" data-mode="dish">Piatto salvato</button></div>
-          <div><div class="form-label">Pasto</div><div class="chips" id="mealChips" role="radiogroup" aria-label="Pasto"></div></div>
+          <div class="seg full" id="addMode" role="group" aria-label="Cosa aggiungere"><button type="button" data-mode="food" class="on">Alimento</button><button type="button" data-mode="dish">Piatto</button><button type="button" data-mode="custom" class="w3">Pasto personalizzato</button></div>
+          <div id="mealWrap"><div class="form-label">Pasto</div><div class="chips" id="mealChips" role="radiogroup" aria-label="Pasto"></div></div>
           <div class="stack" id="singleBox">
           <div>
             <label class="form-label" for="foodSearch">Alimento</label>
@@ -306,6 +316,10 @@
                 <div class="chips" id="quickPort" style="margin-top:9px"></div></div>
               <div class="preview" id="dishPreview"></div>
             </div>
+          </div>
+          <div class="stack hidden" id="customBox">
+            <div id="customSetup" class="fatal hidden" style="margin:0">Per salvare i pasti personalizzati serve un aggiornamento del database. Su Supabase, nell'SQL Editor, esegui il file <code>supabase-cibo-pasti.sql</code> e ricarica la pagina.</div>
+            <div class="stack" id="customForm"></div>
           </div>
           <div class="form-msg" id="addMsg" role="alert"></div>
           <button class="primary wide" id="addBtn" type="submit">Aggiungi al diario</button>
@@ -405,7 +419,16 @@
   }
 
   /* Valori nutrizionali: grammi x valori per 100 g / 100 */
-  function nutr(e) { var m = e.grams / 100; return { k: e.kcal_100 * m, c: e.carb_100 * m, p: e.prot_100 * m, f: e.fat_100 * m }; }
+  function nutr(e) {
+    if (e.kind === 'estimated' || e.kind === 'unlogged') return { k: e.tk || 0, c: e.tc || 0, p: e.tp || 0, f: e.tf || 0 };   // pasti personalizzati: totali inseriti a mano
+    var m = e.grams / 100; return { k: e.kcal_100 * m, c: e.carb_100 * m, p: e.prot_100 * m, f: e.fat_100 * m };
+  }
+  // Precisione della giornata: stime (contano nei totali) e pasti non registrati (giornata incompleta, mai contati come zero)
+  function dayFlags(list) {
+    var f = { est: 0, unl: 0 };
+    (list || []).forEach(function (e) { if (e.kind === 'estimated') f.est++; else if (e.kind === 'unlogged') f.unl++; });
+    return f;
+  }
   function sumOf(list) {
     var t = { k: 0, c: 0, p: 0, f: 0 };
     list.forEach(function (e) { var n = nutr(e); t.k += n.k; t.c += n.c; t.p += n.p; t.f += n.f; });
@@ -446,11 +469,22 @@
   function normFood(r) { return { id: r.id, name: String(r.name || ''), kcal: +r.kcal || 0, carb: +r.carb || 0, prot: +r.prot || 0, fat: +r.fat || 0 }; }
   function normEntry(r) {
     return { id: r.id, day: String(r.day).slice(0, 10), meal: r.meal || 'spuntino', food_id: r.food_id || null, name: String(r.name || ''),
-      grams: +r.grams || 0, kcal_100: +r.kcal_100 || 0, carb_100: +r.carb_100 || 0, prot_100: +r.prot_100 || 0, fat_100: +r.fat_100 || 0, created_at: r.created_at || '' };
+      grams: +r.grams || 0, kcal_100: +r.kcal_100 || 0, carb_100: +r.carb_100 || 0, prot_100: +r.prot_100 || 0, fat_100: +r.fat_100 || 0, created_at: r.created_at || '',
+      kind: r.kind === 'estimated' || r.kind === 'unlogged' ? r.kind : 'measured', note: r.note ? String(r.note) : '',
+      tk: r.kcal_tot === null || r.kcal_tot === undefined ? null : +r.kcal_tot, tc: r.carb_tot === null || r.carb_tot === undefined ? null : +r.carb_tot,
+      tp: r.prot_tot === null || r.prot_tot === undefined ? null : +r.prot_tot, tf: r.fat_tot === null || r.fat_tot === undefined ? null : +r.fat_tot };
   }
-  var ENTRY_COLS = 'id,day,meal,food_id,name,grams,kcal_100,carb_100,prot_100,fat_100,created_at';
+  var ENTRY_COLS_OLD = 'id,day,meal,food_id,name,grams,kcal_100,carb_100,prot_100,fat_100,created_at';
+  var ENTRY_COLS = ENTRY_COLS_OLD + ',kind,note,kcal_tot,carb_tot,prot_tot,fat_tot';
+  var customOk = true;   // false finché non è stato eseguito supabase-cibo-pasti.sql
   function fetchFoods() { return pageAll(function () { return sb.from(T_FOOD).select('id,name,kcal,carb,prot,fat').order('name').order('id'); }); }
-  function fetchEntries(a, b) { return pageAll(function () { return sb.from(T_LOG).select(ENTRY_COLS).gte('day', a).lte('day', b).order('day').order('created_at').order('id'); }); }
+  function fetchEntries(a, b) {
+    function run() { return pageAll(function () { return sb.from(T_LOG).select(ENTRY_COLS).gte('day', a).lte('day', b).order('day').order('created_at').order('id'); }); }
+    return run().catch(function (e) {
+      if (customOk && e && (e.code === '42703' || e.code === 'PGRST204' || /column/i.test(e.message || ''))) { customOk = false; ENTRY_COLS = ENTRY_COLS_OLD; return run(); }
+      throw e;
+    });
+  }
 
   var loading = false, wantMore = false;
   function needRange() {
@@ -562,8 +596,10 @@
   }
 
   function entryRow(e) {
-    return { user_id: user.id, id: e.id, day: e.day, meal: e.meal, food_id: e.food_id, name: e.name, grams: e.grams,
+    var r = { user_id: user.id, id: e.id, day: e.day, meal: e.meal, food_id: e.food_id, name: e.name, grams: e.grams,
       kcal_100: e.kcal_100, carb_100: e.carb_100, prot_100: e.prot_100, fat_100: e.fat_100 };
+    if (e.kind === 'estimated' || e.kind === 'unlogged') { r.kind = e.kind; r.note = e.note || null; r.kcal_tot = e.tk; r.carb_tot = e.tc; r.prot_tot = e.tp; r.fat_tot = e.tf; }
+    return r;
   }
   function foodRow(f) { return { user_id: user.id, id: f.id, name: f.name, kcal: f.kcal, carb: f.carb, prot: f.prot, fat: f.fat }; }
   function dbInsertEntry(e) { enqueue(async function () { ok(await sb.from(T_LOG).insert(entryRow(e))); }); }
@@ -638,7 +674,7 @@
 
   /* ---- Dashboard ---- */
   function renderToday() {
-    var list = dayIndex().get(sel) || [], t = sumOf(list), G = goal;
+    var list = dayIndex().get(sel) || [], t = sumOf(list), G = goal, fl = dayFlags(list);
     $('kcalBig').textContent = kc(t.k);
     $('kcalUnit').textContent = G ? '/ ' + f0.format(G.kcal) + ' KCAL' : 'KCAL';
     $('goalLine').classList.toggle('hidden', !G);
@@ -648,7 +684,7 @@
       var ratio = t.k / G.kcal;
       $('gFill').style.width = Math.min(100, ratio * 100).toFixed(1) + '%';
       $('gBar').classList.toggle('over', ratio > 1);
-      $('gLeft').innerHTML = ratio <= 1 ? 'Ti restano <b>' + kc(G.kcal - t.k) + ' kcal</b>' : '<span class="over">Superato di ' + kc(t.k - G.kcal) + ' kcal</span>';
+      $('gLeft').innerHTML = fl.unl ? 'Finora <b>' + kc(t.k) + ' kcal</b> · dato parziale' : ratio <= 1 ? 'Ti restano <b>' + kc(G.kcal - t.k) + ' kcal</b>' : '<span class="over">Superato di ' + kc(t.k - G.kcal) + ' kcal</span>';
       $('gPct').textContent = Math.round(ratio * 100) + '%';
     }
     [['Carb', t.c, G && G.carb], ['Prot', t.p, G && G.prot], ['Fat', t.f, G && G.fat]].forEach(function (m) {
@@ -657,7 +693,8 @@
       var bar = $('b' + m[0]); bar.parentNode.classList.toggle('hidden', !m[2]);
       if (m[2]) bar.style.width = Math.min(100, m[1] / m[2] * 100).toFixed(1) + '%';
     });
-    $('heroSub').textContent = list.length ? list.length + (list.length === 1 ? ' alimento registrato' : ' alimenti registrati') + ' · ' + longDay(sel) : 'Nessun alimento registrato · ' + longDay(sel);
+    $('heroSub').innerHTML = esc(list.length ? list.length + (list.length === 1 ? ' alimento registrato' : ' alimenti registrati') + ' · ' + longDay(sel) : 'Nessun alimento registrato · ' + longDay(sel)) +
+      (fl.unl ? ' · <span class="hero-flag unl">giornata incompleta</span>' : '') + (fl.est ? ' · <span class="hero-flag">include stime</span>' : '');
     // promemoria di revisione ogni 3 settimane
     var age = G && G.updated ? Math.floor((Date.now() - Date.parse(G.updated)) / 864e5) : 0;
     $('reviewBox').classList.toggle('hidden', !(G && age >= 21));
@@ -709,12 +746,14 @@
     for (i = 0; i < N; i++) days.push(addDays(viewEnd, -(N - 1) + i));
     var idx = dayIndex();
     var tots = days.map(function (d) { var a = idx.get(d); return a && a.length ? sumOf(a) : null; });
-    var vals = tots.map(function (t) { return t ? t.k : null; });
-    var mx = 0; vals.forEach(function (v) { if (v !== null && v > mx) mx = v; });
+    var fls = days.map(function (d) { return dayFlags(idx.get(d)); });
+    // giorni incompleti: fuori dalla linea e dalla media (il valore è solo un minimo), mai trattati come zero
+    var vals = tots.map(function (t, j) { return t && !fls[j].unl ? t.k : null; });
+    var mx = 0; tots.forEach(function (t) { if (t && t.k > mx) mx = t.k; });
     var top = niceTop(Math.max(mx, goal ? goal.kcal : 0)), iw = W - pl - pr, ih = H - pt - pb;
     function X(k) { return pl + (N === 1 ? iw / 2 : k * iw / (N - 1)); }
     function Y(v) { return pt + ih * (1 - v / top); }
-    geom = { days: days, tots: tots, W: W, pl: pl, iw: iw, N: N, X: X, Y: Y };
+    geom = { days: days, tots: tots, fls: fls, W: W, pl: pl, iw: iw, N: N, X: X, Y: Y };
 
     var s = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Andamento delle calorie giorno per giorno">';
     s += '<defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#50f3df" stop-opacity=".30"/><stop offset="1" stop-color="#50f3df" stop-opacity="0"/></linearGradient>' +
@@ -754,18 +793,32 @@
     if (si >= 0) s += '<line x1="' + X(si).toFixed(1) + '" x2="' + X(si).toFixed(1) + '" y1="' + pt + '" y2="' + base + '" stroke="rgba(80,243,223,.45)" stroke-dasharray="2 4"/>';
     for (i = 0; i < N; i++) {
       var cx = X(i).toFixed(1);
+      if (fls[i].unl) {
+        var uy = Y(tots[i] ? tots[i].k : 0).toFixed(1), ur = N > 31 ? 2.6 : 3.8;
+        if (i === si) s += '<circle cx="' + cx + '" cy="' + uy + '" r="9" fill="#ffd166" opacity=".2" filter="url(#gl)"/>';
+        s += '<circle cx="' + cx + '" cy="' + uy + '" r="' + (i === si ? 5.5 : ur) + '" fill="#0b1220" stroke="#ffd166" stroke-width="1.8" stroke-dasharray="2.2 1.8"/>';
+        continue;
+      }
       if (vals[i] === null) { s += '<circle cx="' + cx + '" cy="' + base + '" r="' + (N > 31 ? 1.2 : 2) + '" fill="rgba(132,146,169,.55)"/>'; continue; }
       var cy = Y(vals[i]).toFixed(1);
-      if (i === si) s += '<circle cx="' + cx + '" cy="' + cy + '" r="9" fill="#50f3df" opacity=".25" filter="url(#gl)"/><circle cx="' + cx + '" cy="' + cy + '" r="5.5" fill="#50f3df" stroke="#eafffb" stroke-width="1.5"/>';
-      else if (N <= 31 || runs.some(function (r) { return r.length === 1 && Math.abs(r[0].x - X(i)) < .1; })) s += '<circle cx="' + cx + '" cy="' + cy + '" r="3.4" fill="#0b1220" stroke="#50f3df" stroke-width="1.8"/>';
+      var isEst = fls[i].est > 0;
+      if (i === si) s += '<circle cx="' + cx + '" cy="' + cy + '" r="9" fill="#50f3df" opacity=".25" filter="url(#gl)"/>' + (isEst ? '<circle cx="' + cx + '" cy="' + cy + '" r="5.5" fill="#0b1220" stroke="#50f3df" stroke-width="2.2"/>' : '<circle cx="' + cx + '" cy="' + cy + '" r="5.5" fill="#50f3df" stroke="#eafffb" stroke-width="1.5"/>');
+      else if (isEst) s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (N > 31 ? 2.6 : 3.8) + '" fill="#0b1220" stroke="#50f3df" stroke-width="1.8"/>';
+      else if (N <= 31 || runs.some(function (r) { return r.length === 1 && Math.abs(r[0].x - X(i)) < .1; })) s += '<circle cx="' + cx + '" cy="' + cy + '" r="3" fill="#50f3df"/>';
     }
-    if (si >= 0 && vals[si] === null) s += '<circle cx="' + X(si).toFixed(1) + '" cy="' + base + '" r="5" fill="none" stroke="#50f3df" stroke-width="1.6"/>';
+    if (si >= 0 && vals[si] === null && !fls[si].unl) s += '<circle cx="' + X(si).toFixed(1) + '" cy="' + base + '" r="5" fill="none" stroke="#50f3df" stroke-width="1.6"/>';
     s += '</svg><div class="tip hidden" id="tip"></div>';
     box.innerHTML = s;
 
     var have = vals.filter(function (v) { return v !== null; });
     var avg = have.length ? have.reduce(function (a, b) { return a + b; }, 0) / have.length : 0;
-    $('chartStats').textContent = have.length ? 'Media ' + kc(avg) + ' kcal · ' + have.length + (have.length === 1 ? ' giorno' : ' giorni') + ' con registrazioni' + (goal ? ' · linea gialla: obiettivo' : '') : 'Nessuna registrazione in questo periodo';
+    var nEst = fls.filter(function (x, j) { return vals[j] !== null && x.est; }).length, nInc = fls.filter(function (x) { return x.unl; }).length;
+    var statTxt = have.length ? 'Media ' + kc(avg) + ' kcal · ' + have.length + (have.length === 1 ? ' giorno' : ' giorni') + ' con registrazioni' + (goal ? ' · linea gialla: obiettivo' : '') : (nInc ? '' : 'Nessuna registrazione in questo periodo');
+    if (nInc) statTxt += (statTxt ? ' · ' : '') + nInc + (nInc === 1 ? ' giornata incompleta esclusa' : ' giornate incomplete escluse') + ' dalla media';
+    $('chartStats').textContent = statTxt;
+    var lg = $('chartLegend');
+    lg.classList.toggle('hidden', !(nEst || nInc));
+    lg.innerHTML = (nEst ? '<i class="lg"></i>giorno con stime' : '') + (nInc ? '<i class="lg inc"></i>giornata incompleta (valore minimo)' : '');
   }
   (function chartEvents() {
     var box = $('chartBox');
@@ -779,7 +832,8 @@
       var i = idxOf(e), t = $('tip'); if (i < 0 || !t) return;
       var tot = geom.tots[i];
       t.innerHTML = '<span>' + esc(dayLabel(geom.days[i])) + ' · ' + esc(new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short' }).format(parseDay(geom.days[i]))) + '</span>' +
-        (tot ? '<b>' + kc(tot.k) + ' kcal</b><span>C ' + gm(tot.c) + ' · P ' + gm(tot.p) + ' · G ' + gm(tot.f) + '</span>' : '<b style="color:#8492a9">—</b><span>Nessuna registrazione</span>');
+        (tot ? '<b>' + (geom.fls[i].unl ? '≥ ' : '') + kc(tot.k) + ' kcal</b><span>C ' + gm(tot.c) + ' · P ' + gm(tot.p) + ' · G ' + gm(tot.f) + '</span>' +
+          (geom.fls[i].unl ? '<span style="color:#ffcf8a">Incompleta: ' + geom.fls[i].unl + (geom.fls[i].unl === 1 ? ' pasto non registrato' : ' pasti non registrati') + '</span>' : '') + (geom.fls[i].est ? '<span>Include stime</span>' : '') : '<b style="color:#8492a9">—</b><span>Nessuna registrazione</span>');
       t.classList.remove('hidden');
       var w = t.offsetWidth, x = geom.X(i);
       x = Math.max(w / 2, Math.min(geom.W - w / 2, x));
@@ -846,15 +900,128 @@
     $('addPreview').innerHTML = previewHtml(f, g);
     $('addMsg').textContent = '';
   }
+  /* ---- Pasto personalizzato: valori inseriti direttamente nel diario, senza passare dagli alimenti ---- */
+  var CS = { p: 'c', kind: 'estimated', meal: null };
+  var KINDS = [['estimated', 'Stimato'], ['unlogged', 'Non registrato']];
+  function customFields(p, v, withMeal) {
+    function num(n) { return n === null || n === undefined ? '' : esc(String(n).replace('.', ',')); }
+    return '<div><label class="form-label" for="' + p + 'Name">Nome del pasto</label><input class="field" id="' + p + 'Name" maxlength="80" autocomplete="off" placeholder="Es. Sushi All You Can Eat" value="' + esc(v.name || '') + '"></div>' +
+      '<div><div class="form-label">Precisione</div><div class="chips" id="' + p + 'Kind" role="radiogroup" aria-label="Precisione"></div><div class="fine" id="' + p + 'KindHelp" style="margin-top:7px"></div></div>' +
+      '<div><label class="form-label" for="' + p + 'Day">Data</label><input class="field" id="' + p + 'Day" type="date" value="' + esc(v.day || '') + '"></div>' +
+      (withMeal ? '<div><div class="form-label">Pasto</div><div class="chips" id="' + p + 'Meal" role="radiogroup" aria-label="Pasto"></div></div>' : '') +
+      '<div class="stack" id="' + p + 'Nums"><div><label class="form-label" for="' + p + 'K">Calorie totali (kcal)</label><input class="field amount-field" id="' + p + 'K" inputmode="decimal" autocomplete="off" placeholder="0" value="' + num(v.k) + '"></div>' +
+      '<div class="grid3"><div><label class="form-label" for="' + p + 'C">Carboidrati (g)</label><input class="field" id="' + p + 'C" inputmode="decimal" autocomplete="off" placeholder="g" value="' + num(v.c) + '"></div>' +
+      '<div><label class="form-label" for="' + p + 'P">Proteine (g)</label><input class="field" id="' + p + 'P" inputmode="decimal" autocomplete="off" placeholder="g" value="' + num(v.p) + '"></div>' +
+      '<div><label class="form-label" for="' + p + 'F">Grassi (g)</label><input class="field" id="' + p + 'F" inputmode="decimal" autocomplete="off" placeholder="g" value="' + num(v.f) + '"></div></div>' +
+      '<div class="hint hidden" id="' + p + 'Hint"></div></div>' +
+      '<div><label class="form-label" for="' + p + 'Note">Note <span style="font-weight:500;text-transform:none;letter-spacing:0">(facoltative)</span></label><input class="field" id="' + p + 'Note" maxlength="200" autocomplete="off" placeholder="Es. Ristorante in centro, porzioni abbondanti" value="' + esc(v.note || '') + '"></div>' +
+      '<div class="preview" id="' + p + 'Prev"></div><div class="form-msg" id="' + p + 'Msg" role="alert"></div>';
+  }
+  function csNum(id, blankZero) { var raw = $(id).value.trim(); return raw === '' ? (blankZero ? 0 : NaN) : parseNum(raw); }
+  function csPaint(cs) {
+    var p = cs.p;
+    $(p + 'Kind').innerHTML = KINDS.map(function (k) { return '<button type="button" class="chip' + (cs.kind === k[0] ? ' sel' : '') + '" role="radio" aria-checked="' + (cs.kind === k[0]) + '" data-kind="' + k[0] + '">' + k[1] + '</button>'; }).join('');
+    $(p + 'KindHelp').textContent = cs.kind === 'estimated' ? 'Valori approssimativi: contano normalmente nei totali e nelle statistiche, e la giornata nel grafico ha il pallino vuoto.' : 'Hai mangiato ma non conosci i valori: nessun numero viene inventato né contato come zero, e la giornata risulta incompleta.';
+    $(p + 'Nums').classList.toggle('hidden', cs.kind === 'unlogged');
+    if (cs.meal !== null && $(p + 'Meal')) $(p + 'Meal').innerHTML = MEALS.map(function (x) { return '<button type="button" class="chip' + (cs.meal === x[0] ? ' sel' : '') + '" role="radio" aria-checked="' + (cs.meal === x[0]) + '" data-m="' + x[0] + '">' + x[1] + '</button>'; }).join('');
+    csUpdate(cs);
+  }
+  function csUpdate(cs) {
+    var p = cs.p, box = $(p + 'Prev'), h = $(p + 'Hint');
+    $(p + 'Msg').textContent = '';
+    if (cs.kind === 'unlogged') { box.innerHTML = '<span class="muted">Il pasto compare nel diario come "Non registrato", senza valori.</span>'; h.classList.add('hidden'); return; }
+    var k = csNum(p + 'K'), c = csNum(p + 'C', true), pr = csNum(p + 'P', true), f = csNum(p + 'F', true);
+    if (isNaN(k) || !(k >= 0)) box.innerHTML = '<span class="muted">Inserisci le calorie totali del pasto.</span>';
+    else box.innerHTML = '<b>≈ ' + kc(k) + ' kcal</b><span><span class="m-carb">C ' + gm(isNaN(c) ? 0 : c) + '</span> · <span class="m-prot">P ' + gm(isNaN(pr) ? 0 : pr) + '</span> · <span class="m-fat">G ' + gm(isNaN(f) ? 0 : f) + '</span> g</span>';
+    if (isNaN(c) || isNaN(pr) || isNaN(f) || !(c + pr + f > 0)) { h.classList.add('hidden'); return; }
+    var est = Math.round(4 * c + 4 * pr + 9 * f), far = !isNaN(k) && est >= 50 && Math.abs(k - est) / est > 0.3;
+    h.classList.remove('hidden'); h.classList.toggle('warn', far);
+    h.innerHTML = '<span>' + (far ? 'Attenzione: dai macronutrienti risultano circa ' : 'Dai macronutrienti risultano circa ') + '<b>' + f0.format(est) + ' kcal</b>' + (far ? '. Controlla i valori.' : '.') + '</span>' +
+      ((isNaN(k) || far) ? '<button type="button" id="' + p + 'UseEst">Usa ' + f0.format(est) + ' kcal</button>' : '');
+    var b = $(p + 'UseEst'); if (b) b.onclick = function () { $(p + 'K').value = String(est); csUpdate(cs); };
+  }
+  function csWire(cs) {
+    var p = cs.p;
+    $(p + 'Kind').addEventListener('click', function (e) { var b = e.target.closest('[data-kind]'); if (!b) return; cs.kind = b.dataset.kind; csPaint(cs); if (cs.onKind) cs.onKind(); });
+    if ($(p + 'Meal')) $(p + 'Meal').addEventListener('click', function (e) { var b = e.target.closest('[data-m]'); if (b) { cs.meal = b.dataset.m; csPaint(cs); } });
+    ['Name', 'K', 'C', 'P', 'F', 'Note'].forEach(function (k) { $(p + k).addEventListener('input', function () { this.classList.remove('invalid'); csUpdate(cs); }); });
+  }
+  // Legge e controlla il modulo: i macro vuoti valgono 0, le calorie sono obbligatorie per i pasti stimati.
+  function csRead(cs) {
+    var p = cs.p, name = $(p + 'Name').value.trim().replace(/\s+/g, ' '), day = $(p + 'Day').value, note = $(p + 'Note').value.trim();
+    if (!name) return { err: 'Dai un nome al pasto (es. Sushi All You Can Eat).', field: p + 'Name' };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { err: 'Scegli una data valida.', field: p + 'Day' };
+    var v = { name: name, day: day, kind: cs.kind, note: note.slice(0, 200), k: null, c: null, p: null, f: null };
+    if (cs.kind === 'estimated') {
+      var k = csNum(p + 'K'), c = csNum(p + 'C', true), pr = csNum(p + 'P', true), f = csNum(p + 'F', true);
+      if (isNaN(k) || k <= 0) return { err: 'Inserisci le calorie totali (maggiori di zero). Se non le conosci, scegli "Non registrato".', field: p + 'K' };
+      if (k > 10000) return { err: 'Le calorie massime per un pasto sono 10.000.', field: p + 'K' };
+      var bad = [['C', c], ['P', pr], ['F', f]].filter(function (x) { return isNaN(x[1]) || x[1] < 0 || x[1] > 1000; })[0];
+      if (bad) return { err: 'Controlla i grammi di carboidrati, proteine e grassi (da 0 a 1000).', field: p + bad[0] };
+      v.k = Math.round(k * 10) / 10; v.c = Math.round(c * 10) / 10; v.p = Math.round(pr * 10) / 10; v.f = Math.round(f * 10) / 10;
+    }
+    return { v: v };
+  }
+  function customToEntry(v, meal, id) {
+    return { id: id || 'e' + rid(), day: v.day, meal: meal, food_id: null, name: v.name, grams: 100, kcal_100: 0, carb_100: 0, prot_100: 0, fat_100: 0, created_at: new Date().toISOString(),
+      kind: v.kind, note: v.note, tk: v.k, tc: v.c, tp: v.p, tf: v.f };
+  }
+  var cDayTouched = false;
+  $('customForm').innerHTML = customFields('c', { kind: 'estimated', day: '' }, false);
+  csWire(CS); csPaint(CS);
+  CS.onKind = function () { paintMode(); };
+  $('cDay').addEventListener('input', function () { cDayTouched = true; });
+  function addCustomSubmit() {
+    var r = csRead(CS), msg = $('cMsg');
+    if (r.err) { msg.textContent = r.err; var el = $(r.field); if (el) { el.classList.add('invalid'); el.focus(); } return; }
+    var e = customToEntry(r.v, meal);
+    entries.set(e.id, e); dbInsertEntry(e);
+    var n = nutr(e);
+    toast(e.kind === 'unlogged' ? 'Segnato come non registrato: ' + e.name : 'Aggiunto: ' + e.name + ' · ≈ ' + kc(n.k) + ' kcal', 'Annulla', function () { entries.delete(e.id); dbDeleteEntry(e.id); render(); });
+    ['cName', 'cK', 'cC', 'cP', 'cF', 'cNote'].forEach(function (k) { $(k).value = ''; });
+    cDayTouched = false;
+    csPaint(CS);
+    if (e.day !== sel) setSel(e.day); else render();
+  }
+  function openCustomEntry(id) {
+    var e = entries.get(id); if (!e) return;
+    var cs = { p: 'ec', kind: e.kind, meal: e.meal };
+    openModal('<div class="modal-head"><div class="modal-title">Modifica pasto personalizzato</div><button class="close-btn" data-close type="button" aria-label="Chiudi">×</button></div>' +
+      '<form class="stack" id="ecForm" novalidate>' + customFields('ec', { name: e.name, day: e.day, k: e.tk, c: e.tc, p: e.tp, f: e.tf, note: e.note }, true) +
+      '<div class="form-actions"><button class="secondary danger" id="ecDel" type="button">Elimina</button><button class="primary" type="submit">Salva</button></div></form>');
+    csWire(cs); csPaint(cs);
+    $('ecDel').addEventListener('click', function () {
+      closeModal(); entries.delete(id); dbDeleteEntry(id); render();
+      toast('Eliminato: ' + e.name, 'Annulla', function () { entries.set(e.id, e); dbInsertEntry(e); render(); });
+    });
+    $('ecForm').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var r = csRead(cs);
+      if (r.err) { $('ecMsg').textContent = r.err; var el = $(r.field); if (el) { el.classList.add('invalid'); el.focus(); } return; }
+      var v = r.v;
+      e.name = v.name; e.day = v.day; e.meal = cs.meal; e.kind = v.kind; e.note = v.note; e.tk = v.k; e.tc = v.c; e.tp = v.p; e.tf = v.f;
+      var patch = { name: v.name, day: v.day, meal: cs.meal, kind: v.kind, note: v.note || null, kcal_tot: v.k, carb_tot: v.c, prot_tot: v.p, fat_tot: v.f };
+      enqueue(async function () { ok(await mine(sb.from(T_LOG).update(patch).eq('id', id))); });
+      closeModal();
+      if (v.day !== sel) toast('Spostato al ' + longDay(v.day));
+      render();
+    });
+  }
+
   /* ---- Diario: aggiungere un piatto ---- */
   function paintMode() {
-    $('singleBox').classList.toggle('hidden', addMode !== 'food');
+    var hasFoods = foods.size > 0;
+    $('singleBox').classList.toggle('hidden', addMode !== 'food' || !hasFoods);
+    $('mealWrap').classList.toggle('hidden', addMode === 'food' && !hasFoods);
+    $('customBox').classList.toggle('hidden', addMode !== 'custom');
+    $('customSetup').classList.toggle('hidden', customOk);
+    $('customForm').classList.toggle('hidden', !customOk);
     $('dishBox').classList.toggle('hidden', addMode !== 'dish');
     document.querySelectorAll('#addMode button').forEach(function (b) { b.classList.toggle('on', b.dataset.mode === addMode); });
-    $('addBtn').textContent = addMode === 'dish' ? 'Aggiungi il piatto al diario' : 'Aggiungi al diario';
+    $('addBtn').textContent = addMode === 'dish' ? 'Aggiungi il piatto al diario' : addMode === 'custom' ? (CS.kind === 'unlogged' ? 'Segna come non registrato' : 'Aggiungi il pasto al diario') : 'Aggiungi al diario';
     var none = !dishes.size;
     $('noDishes').classList.toggle('hidden', !none); $('dishPick').classList.toggle('hidden', none);
-    $('addBtn').classList.toggle('hidden', addMode === 'dish' && none);
+    $('addBtn').classList.toggle('hidden', (addMode === 'dish' && none) || (addMode === 'custom' && !customOk) || (addMode === 'food' && !hasFoods));
     $('goDishes').classList.toggle('hidden', !dishesOk);
   }
   $('addMode').addEventListener('click', function (e) { var b = e.target.closest('[data-mode]'); if (!b) return; addMode = b.dataset.mode; $('addMsg').textContent = ''; paintMode(); });
@@ -906,6 +1073,7 @@
   $('addForm').addEventListener('submit', function (ev) {
     ev.preventDefault();
     if (addMode === 'dish') { addDishSubmit(); return; }
+    if (addMode === 'custom') { addCustomSubmit(); return; }
     var f = foods.get(selFood), g = parseNum($('gramsIn').value), msg = $('addMsg');
     $('gramsIn').classList.remove('invalid');
     if (!f) { msg.textContent = 'Scegli prima un alimento.'; $('foodSelect').focus(); return; }
@@ -922,11 +1090,18 @@
     render(); focusAdd();
   });
 
+  function flagHtml(fl) {
+    var h = '';
+    if (fl.unl) h += '<div class="sum-flag unl">Giornata incompleta: ' + fl.unl + (fl.unl === 1 ? ' pasto non registrato' : ' pasti non registrati') + '. Non viene contato come zero: il totale è un minimo.</div>';
+    if (fl.est) h += '<div class="sum-flag">Include ' + fl.est + (fl.est === 1 ? ' pasto stimato' : ' pasti stimati') + '.</div>';
+    return h;
+  }
   function renderDiary() {
     var has = foods.size > 0;
-    $('noFoods').classList.toggle('hidden', has);
-    $('addForm').classList.toggle('hidden', !has);
+    $('noFoods').classList.toggle('hidden', has || addMode !== 'food');
+    $('addForm').classList.remove('hidden');
     renderMealChips(); buildSelect(); updatePreview(); paintMode(); buildDishSelect(); updateDishPreview();
+    if (!cDayTouched && $('cDay').value !== sel) $('cDay').value = sel;
     var list = (dayIndex().get(sel) || []).slice().sort(function (a, b) { return a.created_at.localeCompare(b.created_at); });
     var sm = $('daySum');
     if (!list.length) sm.classList.add('hidden');
@@ -934,18 +1109,28 @@
       var t = sumOf(list);
       sm.classList.remove('hidden');
       sm.innerHTML = '<div><div class="eyebrow">Totale ' + esc(dayLabel(sel).toLowerCase()) + '</div><strong>' + kc(t.k) + '<small>' + (goal ? '/ ' + f0.format(goal.kcal) + ' ' : '') + 'kcal</small></strong></div>' +
-        '<div class="sum-macros"><span class="m-carb">C ' + gm(t.c) + ' g</span> · <span class="m-prot">P ' + gm(t.p) + ' g</span> · <span class="m-fat">G ' + gm(t.f) + ' g</span></div>';
+        '<div class="sum-macros"><span class="m-carb">C ' + gm(t.c) + ' g</span> · <span class="m-prot">P ' + gm(t.p) + ' g</span> · <span class="m-fat">G ' + gm(t.f) + ' g</span></div>' + flagHtml(dayFlags(list));
     }
     var html = '';
     MEALS.forEach(function (m) {
       var items = list.filter(function (e) { return e.meal === m[0]; });
       if (!items.length) return;
-      html += '<div class="meal-head"><span class="meal-name">' + m[1] + '</span><span class="meal-kcal">' + kc(sumOf(items).k) + ' kcal</span></div><div class="tx-list">';
+      html += '<div class="meal-head"><span class="meal-name">' + m[1] + '</span><span class="meal-kcal">' + (items.every(function (x) { return x.kind === 'unlogged'; }) ? 'non registrato' : kc(sumOf(items).k) + ' kcal') + '</span></div><div class="tx-list">';
       items.forEach(function (e) {
-        var n = nutr(e);
+        var n = nutr(e), meta, amount;
+        if (e.kind === 'estimated') {
+          meta = '<span class="kind est">Stimato</span><span class="m-carb">C ' + gm(n.c) + '</span> · <span class="m-prot">P ' + gm(n.p) + '</span> · <span class="m-fat">G ' + gm(n.f) + '</span>' + (e.note ? '<span class="note">' + esc(e.note) + '</span>' : '');
+          amount = '≈ ' + kc(n.k) + '<small>kcal</small>';
+        } else if (e.kind === 'unlogged') {
+          meta = '<span class="kind unl">Non registrato</span>valori sconosciuti' + (e.note ? '<span class="note">' + esc(e.note) + '</span>' : '');
+          amount = '—';
+        } else {
+          meta = fG.format(e.grams) + ' g · <span class="m-carb">C ' + gm(n.c) + '</span> · <span class="m-prot">P ' + gm(n.p) + '</span> · <span class="m-fat">G ' + gm(n.f) + '</span>';
+          amount = kc(n.k) + '<small>kcal</small>';
+        }
         html += '<div class="tx-row" data-id="' + esc(e.id) + '"><div class="tx-main"><div class="tx-name">' + esc(e.name) + '</div>' +
-          '<div class="tx-meta">' + fG.format(e.grams) + ' g · <span class="m-carb">C ' + gm(n.c) + '</span> · <span class="m-prot">P ' + gm(n.p) + '</span> · <span class="m-fat">G ' + gm(n.f) + '</span></div></div>' +
-          '<div class="tx-side"><div class="tx-amount">' + kc(n.k) + '<small>kcal</small></div><div class="tx-actions"><button class="tiny" data-act="edit" type="button">Modifica</button><button class="tiny del" data-act="del" type="button">Elimina</button></div></div></div>';
+          '<div class="tx-meta">' + meta + '</div></div>' +
+          '<div class="tx-side"><div class="tx-amount">' + amount + '</div><div class="tx-actions"><button class="tiny" data-act="edit" type="button">Modifica</button><button class="tiny del" data-act="del" type="button">Elimina</button></div></div></div>';
       });
       html += '</div>';
     });
@@ -963,6 +1148,7 @@
 
   function openEntry(id) {
     var e = entries.get(id); if (!e) return;
+    if (e.kind === 'estimated' || e.kind === 'unlogged') { openCustomEntry(id); return; }
     var m = e.meal;
     openModal('<div class="modal-head"><div class="modal-title">Modifica registrazione</div><button class="close-btn" data-close type="button" aria-label="Chiudi">×</button></div>' +
       '<form class="stack" id="edForm" novalidate>' +

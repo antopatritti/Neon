@@ -46,6 +46,7 @@ Pagina iniziale con accesso (login, registrazione, password dimenticata, reinvio
 | `supabase-schema.sql` | Tabelle delle spese (con RLS) |
 | `supabase-lezioni.sql` | Tabelle del registro lezioni (con RLS) |
 | `supabase-cibo.sql` | Tabelle di alimenti e diario alimentare (con RLS) |
+| `supabase-cibo-pasti.sql` | Aggiunge al diario le colonne per i pasti personalizzati e la precisione (già incluso in `supabase-cibo.sql`: serve solo se hai già eseguito una versione precedente) |
 | `supabase-cibo-piatti.sql` | Tabella dei piatti salvati (già inclusa in `supabase-cibo.sql`: serve solo se hai già eseguito una versione precedente) |
 | `supabase-cibo-obiettivi.sql` | Tabella dell'obiettivo giornaliero (già inclusa in `supabase-cibo.sql`: serve solo se hai già eseguito la versione precedente) |
 | `supabase-lezioni-esami.sql` | Colonna delle date esame, per chi ha già creato le tabelle del registro |
@@ -77,7 +78,7 @@ Tutti i file stanno nella radice, senza sottocartelle.
 | `cibo_alimenti` | Alimenti: nome e valori per 100 g (kcal, carboidrati, proteine, grassi) |
 | `cibo_piatti` | Piatti: nome e lista di ingredienti (alimento + grammi). I valori nutrizionali si calcolano dagli alimenti attuali |
 | `cibo_obiettivi` | Obiettivo giornaliero: profilo (sesso, età, peso, altezza, attività, scopo) e target di calorie e macro. Una riga per utente |
-| `cibo_registro` | Diario: giorno, pasto, grammi e valori per 100 g dell'alimento al momento dell'inserimento |
+| `cibo_registro` | Diario: giorno, pasto, grammi e valori per 100 g dell'alimento al momento dell'inserimento. Per i pasti personalizzati: `kind` (misurato / stimato / non registrato), totali di calorie e macro e note |
 
 ---
 
@@ -113,6 +114,13 @@ Se avevi già creato le tabelle del registro prima dell'aggiunta degli esami, es
 Carica tutti i file nella radice del repository. In **Settings → Pages** scegli *Deploy from a branch*, ramo `main`, cartella `/(root)`. Dopo ogni commit servono 1–2 minuti.
 
 ---
+
+### Pasti personalizzati e precisione (alimentazione)
+
+Per un pasto fuori casa o senza valori esatti, nel Diario scegli **Pasto personalizzato**: nome, data, pasto, calorie totali, carboidrati, proteine, grassi e note facoltative. Non finisce nell'elenco degli alimenti, ma direttamente nel diario, e si modifica o elimina come gli altri.
+- **Misurato**: alimenti pesati, come sempre.
+- **Stimato**: valori approssimativi. Contano normalmente nei totali e nelle statistiche; nel grafico la giornata ha il pallino vuoto.
+- **Non registrato**: hai mangiato ma non conosci i valori. Non viene mai contato come zero: la giornata è *incompleta*, il totale è un minimo, e nel grafico compare un cerchio giallo tratteggiato, fuori dalla linea e dalla media.
 
 ### Piatti (alimentazione)
 
@@ -155,6 +163,7 @@ Se il dispositivo contiene spese della vecchia versione locale, dopo il login NE
 | Il link nell'email apre `localhost` o una pagina d'errore | *Site URL* e *Redirect URLs* non corretti (passaggio 4) |
 | Il registro dice che le tabelle non esistono | Esegui `supabase-lezioni.sql` |
 | L'alimentazione dice che le tabelle non esistono | Esegui `supabase-cibo.sql` |
+| "Pasto personalizzato" chiede di aggiornare il database | Esegui `supabase-cibo-pasti.sql` e ricarica |
 | Nella scheda Piatti compare l'avviso sulla tabella | Esegui `supabase-cibo-piatti.sql` e ricarica |
 | Il pulsante Obiettivo chiede di eseguire un file SQL | Esegui `supabase-cibo-obiettivi.sql` e ricarica |
 | Gli esami non si salvano e compare un avviso | Esegui `supabase-lezioni-esami.sql` |
